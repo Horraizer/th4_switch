@@ -1,5 +1,10 @@
 cmake_minimum_required(VERSION 3.22)
 project(thps4_dk_check LANGUAGES C CXX)
+# glslang defaults to Debug internally on a fresh single-config build.
+# Set the parent configuration too so both targets use the same archive suffix.
+if(NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Shader checker configuration" FORCE)
+endif()
 set(CMAKE_CXX_STANDARD 20)
 get_filename_component(ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../.. ABSOLUTE)
 set(THIRD ${ROOT}/refs/fnr/third_party)
