@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="1120" height="220" viewBox="0 0 1120 220" role="img" aria-labelledby="title desc">
+  <title id="title">Xbox prompts and Switch face buttons</title>
+  <desc id="desc">Use the same position. Xbox A maps to Switch B, B to A, X to Y and Y to X.</desc>
+  <defs>
+    <pattern id="dots" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(20)">
+      <circle cx="3" cy="3" r="2.5" fill="#071520"/>
+    </pattern>
+    <g id="button">
+      <circle cy="4" r="33" fill="#030f1b"/>
+      <circle cy="1" r="31" fill="#0d1c29" stroke="currentColor" stroke-width="2"/>
+      <circle cy="-2" r="29" fill="currentColor"/>
+    </g>
+    <g id="positions">
+      <path d="M0-64L64 0L0 64L-64 0Z" fill="none" stroke="#3b5660" stroke-width="10"/>
+      <use xlink:href="#button" y="-60"/><use xlink:href="#button" x="-60"/>
+      <use xlink:href="#button" y="60"/><use xlink:href="#button" x="60"/>
+    </g>
+    <path id="a" d="M-16 14L-5-17H5L16 14H7L5 8H-5L-7 14ZM-3 1H3L0-9Z" fill-rule="evenodd"/>
+    <path id="b" d="M-13-17H2Q13-17 13-9Q13-4 8-2Q15-1 15 6Q15 14 3 14H-13ZM-5-11V-5H1Q5-5 5-8Q5-11 1-11ZM-5 1V8H2Q6 8 6 4Q6 1 2 1Z" fill-rule="evenodd"/>
+    <path id="x" d="M-16-17H-6L0-8L6-17H16L5-2L16 14H6L0 4L-6 14H-16L-5-2Z"/>
+    <path id="y" d="M-16-17H-6L0-6L6-17H16L4 2V14H-4V2Z"/>
+  </defs>
+  <rect width="1120" height="220" fill="#0a1926"/>
+  <path fill="#123541" d="M0 0H130L0 55ZM243 220L388 0H547L408 220ZM823 220L969 0H1120V220Z"/>
+  <path fill="url(#dots)" d="M0 0H195L0 78ZM229 220L375 0H527L371 220ZM802 220L950 0H1120V220Z"/>
+  <path fill="#fb4f2d" d="M0 174L229 147L190 157L218 156L0 192Z"/>
+  <path fill="#2bb5ae" d="M624 175L876 145L831 158L869 156L640 186L684 176Z"/>
+  <g font-family="Arial,Helvetica,sans-serif" font-weight="900">
+    <g font-size="32" letter-spacing="2">
+      <text x="54" y="81" fill="#ffca3a">ON SCREEN</text>
+      <text x="633" y="81" fill="#5be0d0">PRESS ON</text>
+    </g>
+    <g font-size="55" fill="#fff4d9" transform="translate(0 140) skewX(-10)">
+      <text x="53">XBOX</text>
+      <text x="628">SWITCH</text>
+    </g>
+  </g>
+  <g fill="#081523">
+    <g transform="translate(381 110)" color="#ffcc47">
+      <use xlink:href="#positions"/>
+      <use xlink:href="#y" y="-60"/><use xlink:href="#x" x="-60"/>
+      <use xlink:href="#a" y="60"/><use xlink:href="#b" x="60"/>
+    </g>
+    <g transform="translate(989 110)" color="#58dfcf">
+      <use xlink:href="#positions"/>
+      <use xlink:href="#x" y="-60"/><use xlink:href="#y" x="-60"/>
+      <use xlink:href="#b" y="60"/><use xlink:href="#a" x="60"/>
+    </g>
+  </g>
+  <path fill="#fa542e" d="M504 100H558L546 80L604 110L546 140L558 120H504L520 110Z"/>
+</svg>

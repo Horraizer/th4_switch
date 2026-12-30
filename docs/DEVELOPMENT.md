@@ -1,0 +1,103 @@
+[THPS4 Switch](../README.md) / Development
+
+# Inside the port
+
+The repository keeps the Switch adaptations separate from the Xbox program.
+Start with [source preparation](BUILD.md#prepare-the-source) to inspect the
+resulting C++ without game data. Make persistent changes in `tools/`.
+Running preparation again regenerates the files in `work/`.
+
+## Source map
+
+| Start here | What to follow |
+| --- | --- |
+| [deps.py](../tools/deps.py) | The exact Xbox recompiler, Android port and Switch renderer revisions. |
+| [prepare.py](../tools/prepare.py) | Source selection, XDK 4928 hooks, memory aliases, Switch startup and the PC harness. |
+| [particles.py](../tools/particles.py) | How the command reader recognizes complete quad lists and resumes after other packets. |
+| [optimize.py](../tools/optimize.py) | State submission, deko3d bindings, file caching, controller polling and audio fallback. |
+| [shadows.py](../tools/shadows.py) | How the renderer and test harness track the shadow map and receiving surface. |
+
+### Follow a draw
+
+1. **Decode the packet.** Start in `work/runtime/xdk/d3d8.cpp`.
+   [packet.inc](../tools/packet.inc) handles the supported immediate quad
+   layout. The ordinary decoder remains available for other commands.
+2. **Submit in order.** In `work/runtime/gpu/render_thread.cpp`,
+   [queue.inc](../tools/queue.inc) can append quads to the previous list
+   when the state and resources still match. The queue owns the copied
+   vertices so the game can reuse its memory.
+3. **Bind the GPU state.** In `work/switch/deko.cpp`,
+   [render_cache.h](../tools/render_cache.h) checks the vertex layout,
+   shaders and state before reusing bindings. A texture write can force a
+   second check in the same frame.
+4. **Check the shadow.** [depth_bias.h](../tools/depth_bias.h) supplies the
+   polygon offset calculation. The threaded test checks the caster and
+   receiver pair. The CPU rasterizer checks the resulting darkened and
+   occluded fragments.
+
+The generated game hooks live in `work/src/`. The PC-only source
+adaptations live in `work/test/`. The original [upstream
+checkouts](../NOTICE.md) stay separate under `refs/`.
+
+## Run the checks
+
+The [platform test](../tests/platform.py) runs without the game after
+source preparation. The remaining commands assume you have completed
+the [local build](BUILD.md#build-and-verify) with your own game.
+
+Use PowerShell at the repository root and fresh names for each run.
+The PC harness uses scripted controls and opens no audio output device.
+
+### Compile the test tools
+
+```powershell
+$env:PATH = "C:/Strawberry/c/bin;" + $env:PATH
+py -3.12 -B tools/build.py --test-build --jobs 6
+py -3.12 -B tests/identity.py identity01
+```
+
+The identity test checks the supported executable and rejects modified,
+truncated and missing inputs.
+
+### Check memory, depth and quad submission
+
+```powershell
+g++ -std=c++20 -O2 -Iwork/runtime -Iwork/generated tests/mirror.cpp -o build/smoke/mirror.exe
+build/smoke/mirror.exe
+g++ -std=c++20 -O2 -Iwork/runtime tests/depth_bias.cpp -o build/smoke/depth_bias.exe
+build/smoke/depth_bias.exe
+$env:THPS_VERIFY_QUADS = "1"
+$env:THPS_VERIFY_STATE = "1"
+build/smoke/smoke.exe --particles
+Remove-Item Env:THPS_VERIFY_QUADS
+Remove-Item Env:THPS_VERIFY_STATE
+```
+
+[Particle cases](../tests/particles.inc) cover packet boundaries, state
+changes and reuse of the header ring. [Header checks](../tests/headers.inc)
+compare the resource contents seen on both sides of the render queue.
+
+### Replay College
+
+```powershell
+py -3.12 -B tests/run.py college01 --verify-state --verify-quads --verify-shadows
+py -3.12 -B tests/run.py reference01 --reference --verify-shadows
+```
+
+Both runs use [the same controller script](../tests/college.txt).
+The threaded run records the submitted state, quad data and shader inputs.
+The CPU reference run saves images in `logs/reference01/cap/`. The two
+modes can advance at different speeds. Neither measures Switch frame time,
+hardware image quality or sound quality.
+
+### Check shaders
+
+```powershell
+py -3.12 -B tests/collect.py cache01 college01
+py -3.12 -B tools/stage.py --name cached01 --cache logs/cache01/shadercache
+py -3.12 -B tools/stage.py --check --name cached01 --cache logs/cache01/shadercache
+```
+
+The shader check compiles the samples from the threaded run. Staging
+copies those results into a new local SD folder. Other levels or effects
+can still require first-use compilation. Keep the generated cache private.
