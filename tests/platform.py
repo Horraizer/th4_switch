@@ -46,6 +46,18 @@ with tempfile.TemporaryDirectory(dir="build/smoke", prefix="platform-") as name:
                  part(xapi, "HLE_STDCALL(XInputGetState", "HLE_STDCALL(XInputSetState"),
         "deferred": part("runtime/xdk/d3d8.cpp", "void SyncDeferred()", "float ZScale(")
     }
+    # Execute the port's actual input mapping and UI up to the GPU upload.
+    main = "switch/main.cpp"
+    hid = "switch/input.cpp"
+    assert "\n    InitUi();\n" in (project / main).read_text("ascii")
+    assert "\n    InitUi();\n" in source and "    DrawUi(image);" in source
+    pieces["fps_ui"] = (part(main, "void InitUi() {", "\n}  // namespace") +
+                        "\nnamespace host {\n" + part(main, "bool ShowFps() {") +
+                        part("switch/ui.cpp", "namespace ui {"))
+    pieces["fps_pad"] = (part(hid, "void ReadSingle(", "}  // namespace") +
+                         part(hid, "Pad Poll(int port)", "// the motors"))
+    pieces["fps_draw"] = (part(deko, "void DekoBackend::DrawUi(int image)", "    const uint32_t vbytes =") +
+                          "    (void)image;\n    ++draws;\n}\n")
     # Inject failures at the OS boundary. Keep StatUncached, Stat, HostSize,
     # OpenSize and the guest-facing query functions intact.
     for needle, injected in (("fs::file_size(", "TestFileSize("), ("::fstat(", "TestFstat(")):
@@ -62,3 +74,11 @@ with tempfile.TemporaryDirectory(dir="build/smoke", prefix="platform-") as name:
                        (["-DTEST_SWITCH"] if mode == "switch" else []), check=True)
         subprocess.run([exe], cwd=tmp, check=True, timeout=25)
         print("PASS", mode, "service doubles")
+    imgui = Path("refs/fnr/third_party/imgui")
+    exe = tmp / "fps.exe"
+    subprocess.run(["g++", "-std=c++20", "-DIMGUI_DISABLE_DEFAULT_SHELL_FUNCTIONS",
+                    "-Iwork/runtime", "-Iwork/switch", "-I" + str(tmp), "-I" + str(imgui),
+                    "tests/fps.cpp", *[str(imgui / (name + ".cpp")) for name in
+                                       ("imgui", "imgui_draw", "imgui_tables", "imgui_widgets")],
+                    "-o", str(exe)], check=True)
+    subprocess.run([exe], cwd=tmp, check=True, timeout=25)

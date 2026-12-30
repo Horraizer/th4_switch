@@ -123,6 +123,7 @@ for path in runtime.glob("*/*"):
     put("runtime/" + sub, optimize.runtime(sub, overlay(sub, text, edit, read), edit))
 
 put("switch/render_cache.h", read(Path("tools/render_cache.h")))
+put("switch/fps_toggle.h", read(Path("tools/fps_toggle.h")))
 put("runtime/gpu/depth_bias.h", read(Path("tools/depth_bias.h")))
 
 switch_files = "audio.cpp cores.cpp deko.cpp dk_core.cpp dk_core.h dk_glsl.cpp dk_glsl.h gfx_common.h host.h stubs.cpp ui.cpp vk_shader.cpp vk_shader.h"
@@ -138,10 +139,10 @@ for path in [host / name for name in switch_files.split()] + list((host / "compa
         text = text.split("    io.BackendFlags |=")[0] + "}\n}  // namespace ui\n"
     if path.name == "deko.cpp":
         text = optimize.deko(shadows.deko(text, edit), edit)
-        text = edit(text, "    InitUi();", "    if (host::ShowFps()) InitUi();")
+        # Initialize the font and GPU resources once, even for hidden startup.
         text = edit(text, '#include "host.h"', '#include "host.h"\nnamespace host { bool ShowFps(); }')
         text = edit(text, '#include "menu.h"', "")
-        text = edit(text, " || !menu::Visible()", "")
+        text = edit(text, " || !menu::Visible()", " || !host::ShowFps()")
         text = edit(text, "../third_party/smaa/", "smaa/")
         text = edit(text, "FNR3_dk_", "THPS4_dk_")
         text = edit(text, "FillSurfaceConstants(s, size, c);", "FillSurfaceConstants(s, size, c);\n        std::memcpy(c.vattr, s.vattr.data(), sizeof(c.vattr));")
@@ -151,7 +152,10 @@ for path in [host / name for name in switch_files.split()] + list((host / "compa
 
 # Keep the regular 4-port libnx input route and vibration. No corner menu.
 text = part(host / "input.cpp", (7, 16), (18, 18), (21, 115), (167, 183), (186, 192), (196, 248))
-put("switch/input.cpp", text.replace("menu::Port()", "0"))
+# Poll can run several times per frame. Filter under g_lock, before disconnect grace.
+text = edit(text, "        Read(g_pads[port], p, port);",
+            "        Read(g_pads[port], p, port);\n        thps::fps_toggle.Filter(port, p);")
+put("switch/input.cpp", '#include "fps_toggle.h"\n' + text.replace("menu::Port()", "0"))
 text = '// Accept only the supported Xbox image from sdmc:/switch/thps4-nx/game.\n' + part(host / "game_files.cpp", (4, 150)).replace("45410086", "41560017")
 text = edit(text, "title == kTitleId;", 'title == kTitleId && xbe.size() == 1904640 && sha == "329011af5d066f99cf60bbbd6d22bcf8d034918d";')
 text = edit(text, "accepted by title ID", "matched THPS4 Xbox executable").replace("wrong title or invalid XBE", "unsupported executable")
@@ -188,12 +192,11 @@ text = text.replace("30 frames a second", "60 frames a second")
 text = edit(text, "bool g_wide = false;", "bool g_show_fps = false;\nbool g_wide = false;")
 text = edit(text, "    toml::table t{{", '    toml::table t{{"show_fps", g_show_fps},\n                  {')
 text = edit(text, "    s.vsync = t[", '    g_show_fps = t["show_fps"].value_or(false);\n    s.vsync = t[')
-text = edit(text, "    InitUi();", "    if (g_show_fps) InitUi();")
 text = edit(text, part(main, (337, 350)), '    io.BackendPlatformName = "switch_libnx";\n    io.Fonts->AddFontDefault();\n')
 text = text.replace("fnr3.elf", "thps4.elf")
 text += """
 namespace host {
-bool ShowFps() { return g_show_fps; }
+bool ShowFps() { return thps::fps_toggle.Visible(g_show_fps); }
 void FpsUi(double fps) {
     if (fps <= 0) return;
     auto* draw = ImGui::GetForegroundDrawList();
@@ -207,7 +210,7 @@ void FpsUi(double fps) {
 }
 }
 """
-put("switch/main.cpp", text)
+put("switch/main.cpp", '#include "fps_toggle.h"\n' + text)
 
 game = android / "src/game"
 hooks = '#include <atomic>\n'

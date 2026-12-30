@@ -1,4 +1,4 @@
-# Xbox game aspect and display timing. Set show_fps to false to hide the counter.
+# Initial FPS visibility. Press L3 + R3 to toggle during play.
 show_fps = true
 fps_cap = 60
 frame_pacing = "vsync"

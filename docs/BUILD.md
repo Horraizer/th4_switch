@@ -123,11 +123,14 @@ to find the corresponding Switch buttons.
 
 ## Diagnostics
 
-Edit the staged [thps4-settings.toml](../thps4-settings.toml) beside the NRO.
+Press <kbd>L3</kbd> + <kbd>R3</kbd> on controller 1 to toggle the FPS
+counter for this session. It appears at the top after the first sample.
+For a persistent setting, edit the staged
+[thps4-settings.toml](../thps4-settings.toml) beside the NRO.
 
 | Setting | Effect |
 | --- | --- |
-| `show_fps = false` | Hide the frame counter. |
+| `show_fps = false` | Start with the counter hidden. The shortcut still works. |
 | `gpu_draw_times = true` | Enable detailed timing for diagnostics. Add this line if absent. |
 
 First-use shader compilation can cause stalls. Check

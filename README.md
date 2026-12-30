@@ -34,6 +34,10 @@ Switch frame rates are unverified.
 
 ## Controls
 
+Press both sticks together (<kbd>L3</kbd> + <kbd>R3</kbd>) on controller 1
+to show or hide FPS. Release both before toggling again. The shortcut
+does not change your startup setting.
+
 On paired Joy-Cons or a Pro Controller, match the Xbox prompt by position.
 For Xbox <kbd>A</kbd>, press Switch <kbd>B</kbd>.
 
