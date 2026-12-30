@@ -89,8 +89,9 @@ py -3.12 -B tools/build.py --verify
    settings and game into `out/sd/`.
 3. **Verify.** Compare the staged files against the local build and game.
 
-> Keep `work/`, `build/`, `out/` and the SD contents private. They can
-> contain game files and translated game code.
+> Keep `work/`, `build/`, `out/`, `logs/` and the SD contents private.
+> They can contain game files and translated code. The identity test
+> writes copies of `default.xbe` under `logs/`.
 
 Staging refuses to overwrite a folder. For a second build, pick a fresh
 name and use it for both commands. The shortcut `tools/build.py --verify`
