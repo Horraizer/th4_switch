@@ -1,0 +1,103 @@
+"""Silent Windows headless test. A frame count is not a Switch performance measurement."""
+import argparse
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+os.chdir(Path(__file__).resolve().parents[1])
+os.environ["PATH"] = "C:/Strawberry/c/bin;" + os.environ["PATH"]
+p = argparse.ArgumentParser()
+p.add_argument("tag")
+p.add_argument("--reference", action="store_true")
+p.add_argument("--quick", action="store_true")
+p.add_argument("--verify-state", action="store_true", help="Verify threaded resources before every draw and clear")
+p.add_argument("--verify-quads", action="store_true", help="Compare full threaded quad input to the assembled results")
+p.add_argument("--verify-shadows", action="store_true", help="Check the projected shadow on College")
+args = p.parse_args()
+if args.verify_state:
+    if args.reference or args.quick:
+        p.error("Full threaded run required for --verify-state")
+    os.environ["THPS_VERIFY_STATE"] = "1"
+if args.verify_shadows:
+    if args.quick:
+        p.error("Full College run required for --verify-shadows")
+    os.environ["THPS_VERIFY_SHADOWS"] = "1"
+if args.verify_quads:
+    if args.reference or args.quick:
+        p.error("Full threaded run required for --verify-quads")
+    os.environ["THPS_VERIFY_QUADS"] = "1"
+if not re.fullmatch("[A-Za-z0-9_-]+", args.tag):
+    raise SystemExit("Set a new ASCII run name")
+folder = (Path("logs") / args.tag).resolve()
+folder.mkdir()
+script = Path("tests/college.txt").read_bytes()
+(folder / "pad.txt").write_bytes(script)
+env = dict(os.environ, CAP="0", REF=("240" if args.verify_shadows else "480") if args.reference else "0", SCRIPT=str(folder / "pad.txt"))
+runtime = 30 if args.quick else 180
+frames = 90 if args.quick else 1960
+env['THPS_FRAME_TARGET'] = str(frames)
+cmd = [str(Path("build/smoke/smoke.exe").resolve()), str(Path("work/input/Tony Hawk's Pro Skater 4").resolve()), str(runtime)]
+with (folder / "console.txt").open("wb") as out:
+    subprocess.run(cmd, env=env, cwd=folder, stdout=out, stderr=subprocess.STDOUT, timeout=runtime + 30, check=True)
+text = (folder / "console.txt").read_text("utf-8", "replace")
+for marker in ("boot: title 41560017", "kernel imports resolved, 0 missing", "renderer: headless 640x480", "renderer: frame 60,"):
+    if marker not in text:
+        sys.exit("Missing " + marker)
+match = re.search("test result: ([0-9]+) presents", text)
+if "[error]" in text or not match or int(match.group(1)) < frames:
+    sys.exit("Unexpected result. See " + str(folder))
+if not args.quick:
+    if "A=255" not in text or r"open d:\data\pre\schcol.prx" not in text.lower() or r"open d:\data\pre\schscn.prx" not in text.lower():
+        sys.exit("Input or College evidence missing")
+    if args.reference:
+        for frame in (480,960,1440):
+            path = folder / "cap" / ("ref_%05d.tga" % frame)
+            if not path.is_file() or len(set(path.read_bytes()[18:])) < 32:
+                sys.exit("Missing or empty sample " + str(frame))
+    elif len(list((folder / "hlsl").glob("*.hlsl"))) < 30:
+        sys.exit("Insufficient samples")
+if args.verify_state:
+    rows = re.findall(r"verified headers: states (\d+), total (\d+), skipped (\d+)", text)
+    periods = int(match.group(1)) // 600
+    if periods < 3 or len(rows) < periods:
+        sys.exit("Missing header verification period")
+    calls = available = saved = 0
+    for row in rows[:periods]:
+        n, total, skipped = map(int, row)
+        if not n or not 0 < skipped < total <= n * 26:
+            sys.exit("Invalid header counts")
+        calls += n
+        available += total
+        saved += skipped
+    print("Header check", periods*600, "frames,", calls, "states,", available, "headers,", saved, "skipped,", saved*32, "bytes avoided")
+if args.verify_quads:
+    submitted = re.findall(r"UP quads: lists (\d+), merged (\d+), ring bytes avoided (\d+)", text)
+    verified = re.findall(r"verified quads: lists (\d+), calls (\d+), bytes (\d+)", text)
+    periods = int(match.group(1)) // 600
+    if periods < 3 or len(submitted) < periods or len(verified) < periods:
+        sys.exit("Missing quad verification period")
+    total = calls = volume = 0
+    for i in range(periods):
+        n, merged, size = map(int, submitted[i])
+        if not 0 < merged < n or size == 0 or (n, n-merged, size) != tuple(map(int, verified[i])):
+            sys.exit("Quad check failed in period " + str(i+1))
+        total += n
+        calls += n - merged
+        volume += size
+    print("Quad check", periods * 600, "frames,", total, "lists,", calls, "draws,", volume, "bytes")
+if args.verify_shadows:
+    if args.reference:
+        rows = re.findall(r"shadow pixels darker=(\d+) restored=(\d+) occluded=(\d+)", text)
+        if not rows:
+            sys.exit("No projected shadow fragments")
+        dark, restored, hidden = [sum(map(int, col)) for col in zip(*rows)]
+        if not 0 < restored <= dark or not hidden:
+            sys.exit("Projected depth coverage or occlusion missing")
+        print("Shadow fragments", dark, "darkened,", restored, "restored,", hidden, "occluded")
+    else:
+        if "threaded shadow pair map=256x256 compare=206 units=-4.0 slopes=-3.0/-4.5" not in text:
+            sys.exit("No paired shadow map and receiver in the render queue")
+        print("Threaded shadow pair OK")
+print("PASS", match.group(0), "mixer underrun reports", text.count("ran dry"))

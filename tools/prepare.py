@@ -1,0 +1,329 @@
+"""Create the private Switch overlay from the pinned, unmodified local checkouts."""
+from pathlib import Path
+import hashlib
+import os
+import re
+import subprocess
+import sys
+import tomllib
+from particles import overlay
+import deps
+import shadows
+import optimize
+
+root = Path(__file__).resolve().parents[1]
+os.chdir(root)
+refs = Path("refs")
+fnr = refs / "fnr"
+android = refs / "android"
+sdk = refs / "sdk/runtime"
+host = fnr / "switch"
+runtime = fnr / "sdk/runtime"
+work = Path("work")
+
+deps.verify()
+
+def read(path):
+    return path.read_text(encoding="utf-8-sig")
+
+def part(path, *ranges):
+    data = read(path).splitlines(keepends=True)
+    return "".join("".join(data[first-1:last]) for first, last in ranges)
+
+def put(path, text):
+    path = work / path
+    path.relative_to(work)
+    str(path).encode("ascii")
+    data = text.encode("ascii", "replace")
+    if not path.exists() or path.read_bytes() != data:
+        path.parent.mkdir(exist_ok=True, parents=True)
+        path.write_bytes(data)
+
+def edit(text, old, new):
+    if old not in text:
+        raise SystemExit("Missing anchor " + old)
+    return text.replace(old, new)
+
+# Preserve the original function discovery and ABI configuration. Drop
+# smartphone extensions, telemetry and touch controls from the hot path.
+config = read(android / "config/game.toml")
+keep = {"PushAlloc", "DrawDrain", "PushKick", "ExitGame", "BindPassGuard", "ListInsertGuard", "ArgWalkGuard"}
+hooks = [item for item in tomllib.loads(config)["hook"] if item["call"] in keep]
+assert {h["call"] for h in hooks} == keep
+config = config.split("[[hook]]")[0].rstrip()
+config = re.sub(r'(\n#[^\n]*)+$', '', config)
+for item in hooks:
+    assert item.keys() == {"at", "call"}
+    config += '\n\n[[hook]]\nat = 0x%X\ncall = "%s"' % (item["at"], item["call"])
+put("thps4.toml", config + "\n")
+guest = work / "input/Tony Hawk's Pro Skater 4/default.xbe"
+if "--source-only" in sys.argv and "--recompile" in sys.argv:
+    raise SystemExit("Choose --source-only or --recompile.")
+if "--source-only" not in sys.argv and not guest.is_file():
+    raise SystemExit("Supply your Xbox executable at " + guest.as_posix())
+if "--source-only" not in sys.argv and hashlib.sha256(guest.read_bytes()).hexdigest() != "9f8a8a3846591b858610420bb19337ef55c9bf80def4a92891301a294c35cf2b":
+    raise SystemExit("This build needs the supported THPS4 Xbox default.xbe.")
+if "--recompile" in sys.argv:
+    subprocess.run(["build/host/xbe_recomp.exe", str(work / "thps4.toml"), str(guest), str(work / "generated"),
+                    "--xdk", "refs/sdk/xdk"], check=True)
+if "--source-only" not in sys.argv and not (work / "generated/x86_recomp.127.cpp").is_file():
+    raise SystemExit("Run prepare.py --recompile first")
+
+# Switch does not directly map the two additional alias windows. Normalize
+# only at memory accesses. Never change a pointer value the guest sees.
+alias = """
+static inline constexpr uint32_t thps_va(uint32_t a) noexcept {
+    const uint32_t bank = a >> 26;
+    if (bank == 2 || bank == 60) return 0x80000000u | (a & 0x03ffffffu);
+    return a;
+}
+
+"""
+for path in runtime.glob("*/*"):
+    if not path.is_file() or path.suffix not in (".h", ".cpp", ".inc", ".inl", ".hpp"):
+        continue
+    sub = path.relative_to(runtime).as_posix()
+    if (sub.startswith("app/") and sub != "app/app.h") or sub in {"core/input.cpp", "gpu/d3d12.cpp", "audio/xaudio2.cpp"}:
+        continue
+    source = sdk / sub if sub in ("xdk/d3d8.cpp", "xdk/d3d8.h") else path
+    text = read(source)
+    if sub == "cpu/x86_ops.h":
+        text = edit(text, "#define X86_MEM8", alias + "#define X86_MEM8")
+        for key in ("(uint32_t)(a)", "ctx.edi", "ctx.esi"):
+            text = edit(text, "base + " + key, "base + thps_va(" + key + ")")
+    if sub == "kernel/kernel.h":
+        text = edit(text, "g_base + va", "g_base + thps_va(va)")
+    if sub == "kernel/memory.h":
+        text = edit(text, "constexpr uint32_t kUserLow", "constexpr uint32_t kMirrorBase = 0x08000000;\nconstexpr uint32_t kUserLow")
+    if sub == "kernel/memory.cpp":
+        text = edit(text, "return (va >= kContiguousBase", "return (va >= kMirrorBase && va < kMirrorBase + kPhysicalSize) ||\n           (va >= kContiguousBase")
+        text = edit(text, "g_user.Init(kUserLow, kUserHigh - kUserLow);", "g_user.Init(kUserLow, kUserHigh - kUserLow);\n    g_user.Remove(kMirrorBase, kPhysicalSize);")
+    if sub == "xdk/d3d8.cpp":
+        text = edit(text, "g_base + p + 12", "g_base + thps_va(p + 12)")
+        text = edit(text, part(source, (12, 17)), "")
+        text = edit(text, part(source, (541, 568)), "")
+        # CDevice_KickOff is replaced by HLE. The guest prefix alone never runs.
+        text = edit(text, "using namespace kernel;", "void PushKick(X86Context&, uint8_t*);\nusing namespace kernel;")
+        text = edit(text, "HLE_FASTCALL(CDevice_KickOff, 0) { return 0; }", "HLE_FASTCALL(CDevice_KickOff, 0) { ::PushKick(ctx, kernel::g_base); return 0; }")
+    if sub == "xdk/xnet.cpp":
+        # Do not expand the compatibility header's select macro inside the
+        # HLE symbol name. Use a function-like macro for host calls only.
+        text = edit(text, "using kernel::HostPtr;", "#if defined(__SWITCH__) && defined(select)\n#undef select\n#define select(...) ws_select(__VA_ARGS__)\n#endif\nusing kernel::HostPtr;")
+        text = text.replace("#ifdef __SWITCH__", "#if defined(__SWITCH__) || defined(THPS_SMOKE)")
+    if sub == "kernel/files.cpp":
+        mount = part(sdk / sub, (216, 224)).replace("title_id", "0x41560017u")
+        text = edit(text, part(path, (299, 299)), part(path, (299, 299)) + mount)
+    if sub == "gpu/state.h":
+        text = edit(text, "    Viewport viewport;", part(sdk / sub, (178, 181)) + "    Viewport viewport;")
+    if sub == "gpu/shaders.h":
+        text = edit(text, "    float wv[16];", "    float vattr[16][4];\n    float wv[16];")
+    if sub == "gpu/shaders.cpp":
+        text = edit(text, "    float4x4 wv;", "    float4 vattr[16];\n    float4x4 wv;")
+        text = edit(text, part(path, (135, 135)), part(sdk / sub, (136, 136)))
+    put("runtime/" + sub, optimize.runtime(sub, overlay(sub, text, edit, read), edit))
+
+put("switch/render_cache.h", read(Path("tools/render_cache.h")))
+put("runtime/gpu/depth_bias.h", read(Path("tools/depth_bias.h")))
+
+switch_files = "audio.cpp cores.cpp deko.cpp dk_core.cpp dk_core.h dk_glsl.cpp dk_glsl.h gfx_common.h host.h stubs.cpp ui.cpp vk_shader.cpp vk_shader.h"
+for path in [host / name for name in switch_files.split()] + list((host / "compat").rglob("*")):
+    if path.is_dir():
+        continue
+    text = read(path)
+    if path.name == "audio.cpp":
+        text = optimize.audio(text, edit)
+    if path.name == "gfx_common.h":
+        text = optimize.gfx_common(text, edit)
+    if path.name == "ui.cpp":
+        text = text.split("    io.BackendFlags |=")[0] + "}\n}  // namespace ui\n"
+    if path.name == "deko.cpp":
+        text = optimize.deko(shadows.deko(text, edit), edit)
+        text = edit(text, "    InitUi();", "    if (host::ShowFps()) InitUi();")
+        text = edit(text, '#include "host.h"', '#include "host.h"\nnamespace host { bool ShowFps(); }')
+        text = edit(text, '#include "menu.h"', "")
+        text = edit(text, " || !menu::Visible()", "")
+        text = edit(text, "../third_party/smaa/", "smaa/")
+        text = edit(text, "FNR3_dk_", "THPS4_dk_")
+        text = edit(text, "FillSurfaceConstants(s, size, c);", "FillSurfaceConstants(s, size, c);\n        std::memcpy(c.vattr, s.vattr.data(), sizeof(c.vattr));")
+        text = edit(text, "host::OverlaysFrame(swap_w_, swap_h_);", "")
+        text = edit(text, "host::OverlaysSecond(fps1, sum / n10);", 'if (overlay_at <= 5) LOGR("THPS4: %.2f presents/s, average %.2f", fps1, sum / n10);')
+    put("switch/" + path.relative_to(host).as_posix(), text)
+
+# Keep the regular 4-port libnx input route and vibration. No corner menu.
+text = part(host / "input.cpp", (7, 16), (18, 18), (21, 115), (167, 183), (186, 192), (196, 248))
+put("switch/input.cpp", text.replace("menu::Port()", "0"))
+text = '// Accept only the supported Xbox image from sdmc:/switch/thps4-nx/game.\n' + part(host / "game_files.cpp", (4, 150)).replace("45410086", "41560017")
+text = edit(text, "title == kTitleId;", 'title == kTitleId && xbe.size() == 1904640 && sha == "329011af5d066f99cf60bbbd6d22bcf8d034918d";')
+text = edit(text, "accepted by title ID", "matched THPS4 Xbox executable").replace("wrong title or invalid XBE", "unsupported executable")
+text = re.sub(r'// the XBE title identity[^\n]*\n//[^\n]*', '// Check the certificate before matching the pinned XBE.', text)
+put("switch/game_files.cpp", text)
+
+# Retain the Switch platform and crash log. Skip the boxing game's menus,
+# updater, overclock controls, plugin integration and alternate title launches.
+main = host / "main.cpp"
+text = part(main, (3, 25), (28, 29), (32, 35), (38, 45), (48, 73), (78, 91), (93, 123), (127, 132),
+            (136, 140))
+text = text.rstrip()[:-1] + "};\n"
+text += part(main, (144, 194), (199, 200), (202, 204), (208, 212), (215, 351), (449, 511), (542, 569),
+             (573, 573), (578, 578))
+text += '        Fatal("THPS4 requires full memory. Hold R while launching an installed title, then choose THPS4 in hbmenu.");\n'
+text += part(main, (581, 583), (586, 587))
+text += '        Fatal("THPS4: copy the supported Xbox default.xbe (41560017) and data into sdmc:/switch/thps4-nx/game.");\n'
+text += part(main, (590, 595), (597, 602))
+text += '        Fatal("THPS4 failed to boot. Check sdmc:/switch/thps4-nx/logs.");\n'
+text += part(main, (604, 606), (614, 642), (644, 644), (648, 651))
+text += '            LOGR("app: output %s", docked ? "docked" : "handheld");\n'
+text += part(main, (654, 656), (659, 663))
+text += "\nvoid ExitGame(X86Context&, uint8_t*) { g_quit = true; }\n"
+text = edit(text, "fnr3-nx", "thps4-nx")
+text = edit(text, "g_wide = true;", "g_wide = false;")
+text = edit(text, 'std::string("16:9")', 'std::string("4:3")')
+text = edit(text, "g_texture_check_frames = 8", "g_texture_check_frames = 1")
+text = edit(text, 'FNR3_NX_BUILD, FNR3_NX_STAMP', '"THPS4 NX 0.1", "Xbox 4928"')
+text = edit(text, part(main, (164, 164)), '    gpu::g_track_state = false;  // The 4928 HLE writes state directly.\n')
+text = edit(text, 't["fps_cap"].value_or(s.fps_cap)', 'std::clamp<uint32_t>(t["fps_cap"].value_or(s.fps_cap), 1, 60)')
+text = edit(text, 't["render_percent"].value_or(s.render_percent)', 'std::clamp<uint32_t>(t["render_percent"].value_or(s.render_percent), 25, 100)')
+text = edit(text, "host::OverlaysDocked(m == AppletOperationMode_Console)", "m == AppletOperationMode_Console")
+text = text.replace("30 frames a second", "60 frames a second")
+text = edit(text, "bool g_wide = false;", "bool g_show_fps = false;\nbool g_wide = false;")
+text = edit(text, "    toml::table t{{", '    toml::table t{{"show_fps", g_show_fps},\n                  {')
+text = edit(text, "    s.vsync = t[", '    g_show_fps = t["show_fps"].value_or(false);\n    s.vsync = t[')
+text = edit(text, "    InitUi();", "    if (g_show_fps) InitUi();")
+text = edit(text, part(main, (337, 350)), '    io.BackendPlatformName = "switch_libnx";\n    io.Fonts->AddFontDefault();\n')
+text = text.replace("fnr3.elf", "thps4.elf")
+text += """
+namespace host {
+bool ShowFps() { return g_show_fps; }
+void FpsUi(double fps) {
+    if (fps <= 0) return;
+    auto* draw = ImGui::GetForegroundDrawList();
+    const auto dim = ImGui::GetIO().DisplaySize;
+    float scale = dim.y / 720.0f;
+    float left = (dim.x - 110 * scale) * 0.5f;
+    char msg[32];
+    std::snprintf(msg, sizeof(msg), "%4.1f FPS", fps);
+    draw->AddRectFilled({left, 5*scale}, {left+110*scale, 32*scale}, IM_COL32(0,0,0,175), 4*scale);
+    draw->AddText(ImGui::GetFont(), 20*scale, {left+10*scale, 8*scale}, IM_COL32_WHITE, msg);
+}
+}
+"""
+put("switch/main.cpp", text)
+
+game = android / "src/game"
+hooks = '#include <atomic>\n'
+hooks += part(game / "hooks.cpp", (4, 4), (16, 17), (25, 32), (107, 134), (716, 722), (724, 726),
+              (729, 744), (759, 759), (761, 763), (765, 767), (880, 932))
+hooks += part(game / "bridge.cpp", (904, 907), (924, 951))
+put("src/hooks.cpp", hooks)
+put("src/game_info.cpp", """#include "app/app.h"
+
+#ifdef __SWITCH__
+namespace host { void FpsUi(double); }
+#endif
+namespace app {
+const GameInfo kGame = {
+    .title = L"Tony Hawk's Pro Skater 4",
+    .short_title = L"THPS4",
+    .name = L"THPS4",
+    .log = "thps4",
+    .settings = "thps4-settings.toml",
+    .splash = L"splash",
+    .missing = L"Missing Xbox files",
+    .images = {{"default.xbe", "THPS4"}},
+#ifdef __SWITCH__
+    .ui = &host::FpsUi,
+#endif
+};
+}
+""")
+
+
+# PC validation only. Capture HLSL from the game's actual draw commands
+# and use the same guest vertex conversion options as deko3d.
+harness = fnr / "sdk/harness"
+text = read(harness / "null_backend.cpp")
+text = edit(text, '#include "reference_renderer.h"', '#include "reference_renderer.h"\n#include "sample.h"')
+text = edit(text, "        draws_++;", "        draws_++;\n        sample::Observe(s, prim, start, count, indices);")
+text = edit(text, "        return true;\n    }\n    void Clear", "        sample::Begin();\n        return true;\n    }\n    void Clear")
+text = edit(text, "namespace gpu {", "namespace gpu {\nconst uint8_t* TestStream(const State&);")
+text = edit(text, "        if (s.streams[0].vb) {", "        if (s.streams[0].vb || (prim == 8 && s.streams[0].stride)) {")
+text = edit(text, "uint32_t data = mem::VirtualFromPhysical(kernel::R32(s.streams[0].vb + 4)) + start * s.streams[0].stride;",
+            "const uint8_t* data = TestStream(s);\n            if (!data) return;\n            data += start * s.streams[0].stride;")
+text = edit(text, "uint32_t v = kernel::R32(data + i * 4);", "uint32_t v;\n                std::memcpy(&v, data + i * 4, 4);")
+put("test/null_backend.cpp", text)
+common = host / "gfx_common.h"
+put("test/shader_source.inc", part(common, (127, 134), (143, 162), (199, 201), (289, 293), (328, 360)))
+put("test/post.inc", part(host / "deko.cpp", (76, 288)).replace("../third_party/smaa/", "smaa/"))
+test_vertex = read(work / "runtime/gpu/vertex.cpp")
+test_vertex = edit(test_vertex, "bool raw = kRawVertices &&", "bool raw = g_native_polygons.load() &&")
+test_vertex += """
+namespace gpu {
+const uint8_t* TestStream(const State& s) {
+    if (!s.streams[0].vb && !(t_copies && (*t_copies)[0].data)) return nullptr;
+    return StreamData(s, 0);
+}
+}
+"""
+put("test/vertex.cpp", test_vertex)
+test_device = read(work / "runtime/xdk/d3d8.cpp")
+test_device = edit(test_device, "constexpr bool kRenderThread = XBE_RENDER_THREAD;", 'const bool kRenderThread = !std::getenv("REF") || !std::atoi(std::getenv("REF"));')
+test_device = edit(test_device, "if (kRenderThread) g_backend =", "if (kRenderThread) gpu::g_draw_copy = true;\n        if (kRenderThread) g_backend =")
+put("test/d3d8.cpp", test_device + "\n" + read(Path("tests/particles.inc")))
+app = read(harness / "app_headless.cpp")
+app = edit(app, "bool Widescreen() { return true; }", "bool Widescreen() { return false; }\nstd::string SystemLanguage() { return \"en\"; }")
+app = edit(app, "void Pace() {}", """void Pace() {
+    using clock = std::chrono::steady_clock;
+    static auto next = clock::now();
+    next += std::chrono::nanoseconds(1000000000 / 60);
+    if (next < clock::now()) next = clock::now();
+    std::this_thread::sleep_until(next);
+}""")
+put("test/app_headless.cpp", app)
+
+# The stock CPU reference path decodes P8 with a null palette. Use the same
+# palette and palette cache key as the deko3d path for THPS4's menu and HUD.
+ref = read(harness / "reference_renderer.cpp")
+ref = edit(ref, "std::shared_ptr<Image> FindImage(uint32_t header) {",
+           part(common, (301, 316)) + "\nstd::shared_ptr<Image> FindImage(uint32_t header, const State& s, int stage) {")
+ref = edit(ref, "    if (auto it = g_images.find(key);",
+           "    StagePalette palette;\n    ReadStagePalette(s, stage, d, palette);\n    key ^= palette.hash;\n    if (auto it = g_images.find(key);")
+ref = edit(ref, "FindImage(s.textures[size_t(i)])", "FindImage(s.textures[size_t(i)], s, i)")
+ref = edit(ref, "DecodeLevel(d, 0, f, guest, nullptr,", "DecodeLevel(d, 0, f, guest, palette.va ? palette.colours : nullptr,")
+# The CPU rasterizer casts projected coordinates to int. Clip X and Y
+# while still homogeneous, so an edge through w=0 cannot overflow bounds.
+ref = edit(ref, "Clip poly[4];", "Clip poly[10];")
+ref = edit(ref, "Screen sv[4];", """for (int plane = 0; plane < 4 && corners; ++plane) {
+            Clip clipped[10];
+            int n = 0;
+            auto dist = [&](const Clip& p) -> double {
+                double w = p.h[3];
+                if (plane == 0) return p.h[0] - left * w;
+                if (plane == 1) return right * w - p.h[0];
+                if (plane == 2) return p.h[1] - top * w;
+                return bottom * w - p.h[1];
+            };
+            for (int j = 0; j < corners; ++j) {
+                const Clip &p = poly[j], &q = poly[(j + 1) % corners];
+                double dp = dist(p), dq = dist(q);
+                if (dp >= 0) clipped[n++] = p;
+                if ((dp >= 0) == (dq >= 0)) continue;
+                double t = dp / (dp - dq);
+                Clip& m = clipped[n++];
+                for (int k = 0; k < 4; ++k) {
+                    m.h[k] = float(p.h[k] * (1-t) + q.h[k] * t);
+                    for (int a = 0; a < kAttrs; ++a)
+                        m.attr[a][k] = float(p.attr[a][k] * (1-t) + q.attr[a][k] * t);
+                }
+            }
+            std::copy(clipped, clipped + n, poly);
+            corners = n;
+        }
+        if (corners < 3) continue;
+        Screen sv[10];""")
+ref = edit(ref, "float t = (near_w - p.h[3]) / (q.h[3] - p.h[3]);", "double t = (double(near_w) - p.h[3]) / (double(q.h[3]) - p.h[3]);")
+ref = edit(ref, "m.h[j] = p.h[j] + (q.h[j] - p.h[j]) * t;", "m.h[j] = float(p.h[j] * (1-t) + q.h[j] * t);\n            m.h[3] = near_w;")
+put("test/reference_renderer.cpp", shadows.reference(ref, edit))
+put("test/game_files.cpp", read(work / "switch/game_files.cpp").replace("::stat(iso.c_str(),", "::stat(iso.string().c_str(),"))
+
+
+print("THPS4 Xbox 4928 / Switch and test overlays ready.")

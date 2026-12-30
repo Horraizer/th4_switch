@@ -1,0 +1,12 @@
+# Xbox game aspect and display timing. Set show_fps to false to hide the counter.
+show_fps = true
+fps_cap = 60
+frame_pacing = "vsync"
+vsync = true
+aspect = "4:3"
+render_percent = 100
+vibration = true
+antialiasing = "off"
+anisotropic_filtering = 2
+language = "auto"
+texture_check_frames = 1
