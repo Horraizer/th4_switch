@@ -14,6 +14,7 @@ cpp = r"""
 #include "gpu/state.h"
 #include <atomic>
 #include <bit>
+#include "gpu/geometry08.h"
 #include <cassert>
 #include <condition_variable>
 #include <cstdio>
@@ -104,7 +105,7 @@ void checkState() {
 namespace diag {bool Perf(){return false;}}
 #define LOG_FIRST(...) ((void)0)
 using Cmd=uint64_t;
-struct Batch {uint64_t id; std::vector<Cmd> cmds,bytes,vs,ps;};
+struct Batch {thps::GeometryBatch geometry;uint64_t id; std::vector<Cmd> cmds,bytes,vs,ps;};
 struct Mutex {
     std::mutex m;
     unsigned locks=0;

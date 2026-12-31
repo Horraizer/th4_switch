@@ -21,6 +21,7 @@ for out in ("sp", "spans"):
     old = old.replace(f"s, c.a, first, span, ip, {out}, limits",
                       f"s, c.a, c.b, c.c, ip, {out}, &c.limits")
 src = src[:a] + """    bool OldVertices(const State& s, Cmd& c) {
+        constexpr bool bounded = false;  // no precomputed range in 0.6
         constexpr uint32_t kMaxCopy = 1u << 20;
         const auto* ip = c.d && c.c ? cur_->bytes.data() + c.data : nullptr;
 """ + old + src[a:]

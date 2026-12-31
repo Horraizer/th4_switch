@@ -1,7 +1,7 @@
 # ![Tony Hawk's Pro Skater 4 for Nintendo Switch](art/switch.svg)
 
 <p align="center">
-  <a href="https://github.com/Horraizer/th4_switch/releases/tag/v0.7.1"><strong>Release 0.7.1</strong></a> &middot;
+  <a href="https://github.com/Horraizer/th4_switch/releases/tag/v0.8"><strong>Release 0.8</strong></a> &middot;
   <a href="docs/BUILD.md"><strong>Build guide</strong></a> &middot;
   <a href="#controls"><strong>Controls</strong></a> &middot;
   <a href="docs/DEVELOPMENT.md"><strong>Tests</strong></a>
@@ -28,7 +28,12 @@ Choose `16:9` (default) or `4:3` in [settings](thps4-settings.toml).
 
 For an existing SD install, use the [small update](docs/BUILD.md#updating).
 The renderer reuses unchanged draw state and geometry and keeps the
-original view distance. Version 0.7 speeds up the camera visibility and
+original view distance. In 0.8 the renderer keeps byte-checked snapshots
+of vertex and index data across frames. Animated geometry still updates
+when the game changes it. The CPU and GPU paths both fall back to the
+normal upload path when a snapshot cannot be used.
+
+Version 0.7 speeds up the camera visibility and
 matrix calculations used in busy scenes. The game thread finds the
 vertex range while copying index data and spends less time comparing
 resource headers. The renderer reuses more samplers across draws.
@@ -41,7 +46,7 @@ on a PC and what still needs a Switch.
 | Build | Windows builds the Switch program and verifies the SD folder. |
 | College | The PC replay checks input, draw order and projected shadows. |
 | Levels | The PC tour loaded nine levels. Full progression still needs playtesting. |
-| Switch | 0.7 ran on hardware at stock clocks. Check the 0.7.1 menu hints on Switch. |
+| Switch | 0.7 ran on hardware at stock clocks. 0.8 still needs hardware measurements. |
 | Network | Online play and System Link are outside this release. |
 
 ## Controls

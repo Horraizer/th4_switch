@@ -105,6 +105,7 @@ py -3.12 -B tests/texture06.py
 py -3.12 -B tests/timing06.py
 py -3.12 -B tests/math07.py
 py -3.12 -B tests/geometry07.py
+py -3.12 -B tests/geometry08.py --bench
 py -3.12 -B tests/queue07.py
 py -3.12 -B tests/gpu07.py
 ```
@@ -211,6 +212,23 @@ compares capture and replay costs on the host CPU only. Use
 paths after checking equivalence. The geometry test exercises the Switch
 index loop with equivalent unsigned SSE operations on PC. A Switch run
 is still required to measure NEON performance.
+
+### Static geometry in 0.8
+
+The game thread compares the full referenced byte range before reusing
+vertices or 16-bit indices. It can append to the snapshot while the render
+thread reads the old prefix. Reset waits for all referencing batches to
+finish. Each deko3d upload slot has its own copy in the tail of the existing
+upload buffer. The next frame using that slot waits on its fence first.
+Partial submits flush newly appended bytes. A generation mismatch within a
+slot or a busy upload buffer falls back to regular uploads.
+
+The host geometry test exercises mutation, overlapping frames, fences and
+partial flushes using a mock buffer. Its optional benchmark measures CPU work
+on the host. The threaded replay with --verify-state independently compares
+cached geometry with the bytes at capture time. On Switch, the static vertex
+bindings line counts bytes bound from the slot, including indices. The first
+use can still require a copy. Check frame pacing and GPU times separately.
 
 ### Check shaders
 

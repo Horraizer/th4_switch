@@ -44,6 +44,7 @@ cpp = r"""
 #include <windows.h>
 #include "gpu/vertex.h"
 #include <bit>
+#include "gpu/geometry08.h"
 #include <cassert>
 #include <cstdio>
 #include <cstring>

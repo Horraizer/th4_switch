@@ -2,6 +2,8 @@
 show_fps = true
 # Keep title, render and services on separate cores. False uses host scheduling.
 core_layout = true
+# Reuse vertex bytes only after verifying the full range.
+static_geometry = true
 fps_cap = 60
 frame_pacing = "vsync"
 vsync = true

@@ -27,6 +27,7 @@ import timing06
 import gpu07
 import queue07
 import geometry07
+import geometry08
 import layout03
 
 root = Path(__file__).resolve().parents[1]
@@ -162,7 +163,10 @@ for path in runtime.glob("*/*"):
     text = gpu07.runtime(sub, text, edit)
     text = timing06.runtime(sub, text, edit)
     text = queue07.runtime(sub, text, edit)
-    put("runtime/" + sub, geometry07.runtime(sub, text, edit))
+    text = geometry07.runtime(sub, text, edit)
+    put("runtime/" + sub, geometry08.runtime(sub, text, edit))
+
+put("runtime/gpu/geometry08.h", read(Path("tools/geometry08.h")))
 
 put("runtime/gpu/cpu06.h", read(Path("tools/cpu06.h")))
 
@@ -216,6 +220,7 @@ for path in [host / name for name in switch_files.split()] + list((host / "compa
         text = timing06.deko(text, edit)
         text = texture06.deko(text, edit)
         text = gpu07.deko(text, edit)
+    text = geometry08.switch(path.name, text, edit)
     put("switch/" + path.relative_to(host).as_posix(), text)
 
 # Keep the regular 4-port libnx input route and vibration. No corner menu.
@@ -250,9 +255,10 @@ text += "\nvoid ExitGame(X86Context&, uint8_t*) { g_quit = true; }\n"
 text = edit(text, "fnr3-nx", "thps4-nx")
 text = edit(text, "bool g_core_layout = false;", "bool g_core_layout = true;")
 text = texture06.settings(text, edit)
+text = geometry08.settings(text, edit)
 text = edit(text, '{"state_tracking", gpu::g_track_state}', '{"register_banks", true}')
 text = edit(text, "g_texture_check_frames = 8", "g_texture_check_frames = 1")
-text = edit(text, 'FNR3_NX_BUILD, FNR3_NX_STAMP', '"THPS4 NX 0.7.1", "Xbox 4928"')
+text = edit(text, 'FNR3_NX_BUILD, FNR3_NX_STAMP', '"THPS4 NX 0.8", "Xbox 4928"')
 text = edit(text, part(main, (164, 164)), '    gpu::g_track_state = false;  // The 4928 HLE writes state directly.\n')
 text = edit(text, 't["fps_cap"].value_or(s.fps_cap)', 'std::clamp<uint32_t>(t["fps_cap"].value_or(s.fps_cap), 1, 60)')
 text = edit(text, 't["render_percent"].value_or(s.render_percent)', 'std::clamp<uint32_t>(t["render_percent"].value_or(s.render_percent), 25, 100)')

@@ -21,6 +21,7 @@ if args.verify_state:
     if args.reference or args.quick:
         p.error("Full threaded run required for --verify-state")
     os.environ["THPS_VERIFY_STATE"] = "1"
+    os.environ["THPS_VERIFY_STATIC"] = "1"
 if args.verify_shadows:
     if args.quick:
         p.error("Full College run required for --verify-shadows")
@@ -73,6 +74,10 @@ if not args.quick:
     elif len(list((folder / "hlsl").glob("*.hlsl"))) < 30:
         sys.exit("Insufficient samples")
 if args.verify_state:
+    reuse = re.findall(r"static vertices (\d+) KiB reused, indices (\d+) KiB reused, (\d+) KiB stored", text)
+    if not reuse or not all(sum(map(int,column)) > 0 for column in zip(*reuse)):
+        sys.exit("Missing static geometry coverage")
+    print("Vertex/index reuse and replay checked for", len(reuse), "periods")
     banks = re.findall(r"verified register bytes: skipped (\d+) checked (\d+)", text)
     if not banks or not all(int(x) > 0 and int(y) > 0 for x,y in banks):
         sys.exit("Missing register bank validation")

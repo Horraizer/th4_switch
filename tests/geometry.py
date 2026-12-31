@@ -16,6 +16,7 @@ def part(a, b):
 vertex = Path("work/test/vertex.cpp").read_text("ascii")
 probe = r"""
 #include <cassert>
+#include "gpu/geometry08.h"
 #include <bit>
 #include <mutex>
 #include <cstring>
@@ -31,7 +32,7 @@ bool IsCommitted(uint32_t a) { return a < sizeof(ram); }
 }
 using namespace gpu;
 """ + part("enum class Op :", "// grows without zeroing") + r"""
-struct Batch { uint64_t id; std::vector<uint8_t> bytes; };
+struct Batch { thps::GeometryBatch geometry; uint64_t id; std::vector<uint8_t> bytes; };
 struct Probe {
     std::mutex m_;
     std::vector<Batch*> free_;
