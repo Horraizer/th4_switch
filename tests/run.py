@@ -59,10 +59,10 @@ if not args.quick:
         sys.exit("Missing gameplay camera " + expected)
     if "THPS4: Switch button font active" not in text:
         sys.exit("No button font replacement")
-    for length in (2833, 3395, 14560, 7404, 25430, 20194):
+    for length in (2833, 3395, 4695, 14560, 7404, 25430, 20194):
         if f"THPS4: Switch prompt table {length}\n" not in text:
             sys.exit("Missing prompt table " + str(length))
-    print("Camera", expected, "and Switch font + six script tables verified")
+    print("Camera", expected, "and Switch font + seven script tables verified")
     if "A=255" not in text or r"open d:\data\pre\schcol.prx" not in text.lower() or r"open d:\data\pre\schscn.prx" not in text.lower():
         sys.exit("Input or College evidence missing")
     if args.reference:

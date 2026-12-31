@@ -72,8 +72,7 @@ inline bool SwitchPrompts(uint8_t* pixels, size_t length) {
                 pixels[(key.y+y)*256 + key.x+x] = Icon(key,x,y);
     return true;
 }
-// A handful of QB text tokens spell out controller names instead of
-// referring to the button font. Preserve all token and branch offsets.
+// Replace QB button hints in place. Preserve all token and branch offsets.
 // Only touch the stock, decompressed English tables matching this title.
 inline bool PromptText(uint8_t* data, size_t length) {
     if (!data) return false;
@@ -81,6 +80,7 @@ inline bool PromptText(uint8_t* data, size_t length) {
     constexpr Table tables[] = {
         {2833, 0x7a5915ea720e1c84ull},  // compmenu
         {3395, 0x17b43432b72ff3fcull},  // statsmenu
+        {4695, 0x623e51020fad31ffull},  // helper_text
         {14560, 0xa9468f68168ad6ceull}, // minigame_basketball
         {7404, 0x24000f094b391887ull},  // minigame_bet
         {25430, 0x2dd426cc44583ff7ull}, // skutils
@@ -103,6 +103,12 @@ inline bool PromptText(uint8_t* data, size_t length) {
         switch (length) {
             case 2833: data[1565] = 'B'; break;
             case 3395: data[2032] = 'B'; break;
+            case 4695:
+                // Career Options uses generic_helper_text. Draw both hints in
+                // the menu font so the tiny scaled icon cannot obscure A vs B.
+                std::memcpy(data + 1010, "(A)", 3);  // \m1 = Back
+                std::memcpy(data + 1039, "(B)", 3);  // \m0 = Accept
+                break;
             case 14560: data[2270] = 'B'; break;
             case 7404:
                 shorten(2002, 6, 'A');

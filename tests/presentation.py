@@ -1,6 +1,7 @@
-"""Verify sprite coordinates, the real Xbox font, and the 16:9 HUD viewport."""
+"""Verify Career Options, the Xbox button font and the 16:9 HUD viewport."""
 from pathlib import Path
 import os
+import struct
 import subprocess
 import tempfile
 
@@ -9,6 +10,40 @@ game = next(Path("work/input").glob("*/default.xbe")).parent
 font = (game / "data/fonts/ButtonsXbox.fnt.xbx").read_bytes()
 if len(font) != 17660:
     raise SystemExit("Unexpected button font length")
+
+
+def menu_table():
+    # Extract just the stock helper_text entry from the user's QB archive.
+    archive = (game / "data/pre/qb.prx").read_bytes()
+    start = archive.index(b"scripts\\helper_text.qb\0")
+    size, packed, name = struct.unpack_from("<III", archive, start - 12)
+    if size != 4695 or not packed:
+        raise SystemExit("Unexpected menu table")
+    src = iter(archive[start + name:start + name + packed])
+    out = bytearray()
+    # LZSS with an initial window of spaces, write cursor at 4096 - 18.
+    window = bytearray(b" " * 4096)
+    while len(out) < size:
+        flags = next(src)
+        for bit in range(8):
+            literal = flags & (1 << bit)
+            if literal:
+                count = 1
+            else:
+                lo, hi = next(src), next(src)
+                ref = lo | ((hi & 240) << 4)
+                count = 3 + (hi & 15)
+            for i in range(count):
+                value = next(src) if literal else window[(ref + i) & 4095]
+                window[(len(out) - 18) & 4095] = value
+                out.append(value)
+            if len(out) >= size:
+                break
+    if len(out) != size or next(src, None) is not None:
+        raise SystemExit("Unexpected menu table extent")
+    return out
+
+
 probe = r"""
 #include "tools/switch_prompts.h"
 #include "tools/hud.h"
@@ -59,9 +94,25 @@ int main(int, char** argv) {
         assert(paper>20 && ink>10 && change>20);
     }
     for (size_t j=0; j<pix.size(); ++j) if (!touched[j]) assert(pix[j]==raw[j]);
+    std::array<uint8_t,4695> menu{};
+    file = std::fopen(argv[2], "rb"); assert(file);
+    assert(std::fread(menu.data(),1,menu.size(),file) == menu.size());
+    std::fclose(file);
+    auto changed = menu;
+    changed.back() ^= 1;
+    auto otherMenu = changed;
+    assert(!PromptText(changed.data(),changed.size()) && changed == otherMenu);
+    assert(std::memcmp(menu.data()+1010, "\\m1 = Back", 11) == 0);
+    assert(std::memcmp(menu.data()+1039, "\\m0 = Accept", 13) == 0);
+    auto expected = menu;
+    std::memcpy(expected.data()+1010, "(A) = Back", 11);
+    std::memcpy(expected.data()+1039, "(B) = Accept", 13);
+    assert(PromptText(menu.data(),menu.size()) && menu == expected);
+    assert(!PromptText(menu.data(),menu.size()) && menu == expected);
+
     auto done = pix;
     assert(!SwitchPrompts(pix.data(),pix.size()) && pix == done);
-    for (size_t n : {2833,3395,14560,7404,25430,20194}) {
+    for (size_t n : {2833,3395,4695,14560,7404,25430,20194}) {
         std::array<uint8_t,25430> data{};
         assert(!PromptText(data.data(),n));
         for (auto b : data) assert(!b);
@@ -74,5 +125,7 @@ with tempfile.TemporaryDirectory(dir="build") as d:
     buf.write_bytes(font[104:104 + 256*64])
     subprocess.run(["g++", "-std=c++20", "-O2", "-x", "c++", "-", "-o", str(exe)],
                    input=probe.encode("ascii"), check=True)
-    subprocess.run([exe, buf], check=True, timeout=15)
-print("PASS Switch button glyphs, unchanged D-pad, negative inputs and HUD viewport")
+    qb = Path(d) / "helper.bin"
+    qb.write_bytes(menu_table())
+    subprocess.run([exe, buf, qb], check=True, timeout=15)
+print("PASS Career Options A Back / B Accept, Switch button glyphs, unchanged D-pad, negative inputs and HUD viewport")

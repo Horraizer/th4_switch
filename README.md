@@ -1,7 +1,7 @@
 # ![Tony Hawk's Pro Skater 4 for Nintendo Switch](art/switch.svg)
 
 <p align="center">
-  <a href="https://github.com/Horraizer/th4_switch/releases/tag/v0.7"><strong>Release 0.7</strong></a> &middot;
+  <a href="https://github.com/Horraizer/th4_switch/releases/tag/v0.7.1"><strong>Release 0.7.1</strong></a> &middot;
   <a href="docs/BUILD.md"><strong>Build guide</strong></a> &middot;
   <a href="#controls"><strong>Controls</strong></a> &middot;
   <a href="docs/DEVELOPMENT.md"><strong>Tests</strong></a>
@@ -22,7 +22,7 @@ version of **Tony Hawk's Pro Skater 4** into C++ and renders it with
 
 ## Status
 
-The target is **60 FPS at stock clocks** with VSync. Version 0.7 uses
+The target is **60 FPS at stock clocks** with VSync. The port uses
 the Xbox widescreen camera and fits the HUD to its original proportions.
 Choose `16:9` (default) or `4:3` in [settings](thps4-settings.toml).
 
@@ -41,7 +41,7 @@ on a PC and what still needs a Switch.
 | Build | Windows builds the Switch program and verifies the SD folder. |
 | College | The PC replay checks input, draw order and projected shadows. |
 | Levels | The PC tour loaded nine levels. Full progression still needs playtesting. |
-| Switch | 0.6 ran on hardware. Check 0.7 frame times and effects at stock clocks. |
+| Switch | 0.7 ran on hardware at stock clocks. Check the 0.7.1 menu hints on Switch. |
 | Network | Online play and System Link are outside this release. |
 
 ## Controls
@@ -52,8 +52,9 @@ does not change your startup setting.
 
 Follow the on-screen Switch buttons on paired Joy-Cons or a Pro Controller.
 The bottom button is <kbd>B</kbd> for ollies and menu confirmation.
-The right button is <kbd>A</kbd> for grabs and talking to characters.
-Physical bindings are unchanged. The old Xbox names below are for
+The right button is <kbd>A</kbd> for going back, grabs and talking to characters.
+Version 0.7.1 spells out <kbd>A</kbd> for Back and <kbd>B</kbd> for Accept
+in Career Options. The old Xbox names below are for
 reference when using a guide.
 
 ![Xbox A, B, X and Y correspond to Switch B, A, Y and X](art/buttons.svg)
