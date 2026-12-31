@@ -100,7 +100,33 @@ void checkState() {
     assert(check(other)==all && check(g_state)==all);
     g_state=State{}; TouchAllState();
     assert(check(g_state)==all && check(g_state)==cold);
-    puts("PASS full wire/quad equivalence, 2048 simple writes, 192 VSC starts");
+    // Exercise the compiled masks against a complete scan, including
+    // adjacent dirty blocks, group boundaries and the partial last block.
+    unsigned edges=0;
+    auto* raw=reinterpret_cast<unsigned char*>(&g_state);
+    for (const auto& r:fast.ranges_) {
+        for(size_t j=0;j<r.len;++j) {
+            size_t off=r.off+j;
+            if(j && j+1<r.len && (off&63)!=0 && (off&63)!=63)continue;
+            raw[off]^=0x40;
+            if (r.off!=At(g_state,&g_state.rs) && r.off!=At(g_state,&g_state.index_buffer))
+                TouchState(g_state,raw+off,1);
+            check(g_state);
+            ++edges;
+        }
+    }
+    assert(edges>400);
+    for(unsigned i=0;i<2000;++i) {
+        for(unsigned k=0;k<7;++k) {
+            auto& r=fast.ranges_[(i+3*k)%fast.ranges_.size()];
+            size_t off=r.off+((i*2654435761u+17*k)%r.len);
+            raw[off]^=0x10;
+            TouchState(g_state,raw+off,1);
+        }
+        if(i%11==0)TouchAllState();
+        check(g_state);
+    }
+    printf("PASS full wire/quad equivalence, 2048 simple writes, 192 VSC starts, %u edges and 2000 mixed sends\n",edges);
 }
 namespace diag {bool Perf(){return false;}}
 #define LOG_FIRST(...) ((void)0)

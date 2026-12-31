@@ -13,10 +13,13 @@ p.add_argument("tag")
 p.add_argument("--reference", action="store_true")
 p.add_argument("--standard", action="store_true", help="Use the original 4:3 camera")
 p.add_argument("--quick", action="store_true")
+p.add_argument("--san-francisco", action="store_true", help="Take the city route on a fresh profile")
 p.add_argument("--verify-state", action="store_true", help="Verify threaded resources before every draw and clear")
 p.add_argument("--verify-quads", action="store_true", help="Compare full threaded quad and triangle input to the assembled results")
-p.add_argument("--verify-shadows", action="store_true", help="Check the projected shadow on College")
+p.add_argument("--verify-shadows", action="store_true", help="Check the projected shadow on the selected route")
 args = p.parse_args()
+if args.quick and args.san_francisco:
+    p.error("The city route needs a full run")
 if args.verify_state:
     if args.reference or args.quick:
         p.error("Full threaded run required for --verify-state")
@@ -24,7 +27,7 @@ if args.verify_state:
     os.environ["THPS_VERIFY_STATIC"] = "1"
 if args.verify_shadows:
     if args.quick:
-        p.error("Full College run required for --verify-shadows")
+        p.error("Full run required for --verify-shadows")
     os.environ["THPS_VERIFY_SHADOWS"] = "1"
 if args.verify_quads:
     if args.reference or args.quick:
@@ -34,7 +37,8 @@ if not re.fullmatch("[A-Za-z0-9_-]+", args.tag):
     raise SystemExit("Set a new ASCII run name")
 folder = (Path("logs") / args.tag).resolve()
 folder.mkdir()
-script = Path("tests/college.txt").read_bytes()
+level = "sf2" if args.san_francisco else "sch"
+script = Path("tests/san_francisco.txt" if args.san_francisco else "tests/college.txt").read_bytes()
 (folder / "pad.txt").write_bytes(script)
 env = dict(os.environ, CAP="0", REF=("240" if args.verify_shadows else "480") if args.reference else "0", SCRIPT=str(folder / "pad.txt"))
 if args.standard:
@@ -42,7 +46,7 @@ if args.standard:
 else:
     env.pop("THPS_STANDARD", None)
 runtime = 30 if args.quick else 180
-frames = 90 if args.quick else 1960
+frames = 90 if args.quick else (3410 if args.san_francisco else 1960)
 env['THPS_FRAME_TARGET'] = str(frames)
 cmd = [str(Path("build/smoke/smoke.exe").resolve()), str(Path("work/input/Tony Hawk's Pro Skater 4").resolve()), str(runtime)]
 with (folder / "console.txt").open("wb") as out:
@@ -64,10 +68,23 @@ if not args.quick:
         if f"THPS4: Switch prompt table {length}\n" not in text:
             sys.exit("Missing prompt table " + str(length))
     print("Camera", expected, "and Switch font + seven script tables verified")
-    if "A=255" not in text or r"open d:\data\pre\schcol.prx" not in text.lower() or r"open d:\data\pre\schscn.prx" not in text.lower():
-        sys.exit("Input or College evidence missing")
+    if "A=255" not in text or any(
+        rf"open d:\data\pre\{level}{suffix}.prx" not in text.lower() for suffix in ("col", "scn")
+    ):
+        sys.exit("Input or level evidence missing for " + level)
+    if args.san_francisco:
+        rows = [(int(a), int(b), int(c)) for a, b, c in
+                re.findall(r"renderer: frame (\d+), (\d+) draws, (\d+) empty frames", text)
+                if 2160 <= int(a) <= 3360]
+        if len(rows) != 21 or any(c for a, b, c in rows):
+            sys.exit("Missing or empty San Francisco frames")
+        spans = [right[1] - left[1] for left, right in zip(rows, rows[1:])
+                 if right[0] - left[0] == 60 and right[1] > left[1]]
+        if len(spans) != 20 or max(spans) < 60000:
+            sys.exit("San Francisco route missed the dense scene")
+        print("San Francisco passed, highest draws in 60 frames", max(spans))
     if args.reference:
-        for frame in (480,960,1440):
+        for frame in ((2400,2880,3360) if args.san_francisco else (480,960,1440)):
             path = folder / "cap" / ("ref_%05d.tga" % frame)
             if not path.is_file() or len(set(path.read_bytes()[18:])) < 32:
                 sys.exit("Missing or empty sample " + str(frame))

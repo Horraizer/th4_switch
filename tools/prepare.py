@@ -221,6 +221,14 @@ for path in [host / name for name in switch_files.split()] + list((host / "compa
         text = texture06.deko(text, edit)
         text = gpu07.deko(text, edit)
     text = geometry08.switch(path.name, text, edit)
+    if path.name == "deko.cpp":
+        text = edit(text, '#include "gfx_common.h"', '#include "gfx_common.h"\n' + read(Path("tools/uv09.inc")))
+        text = edit(text, "    uint64_t static_bytes_ = 0;", "    StaticUV uv_cache_;\n    uint64_t static_bytes_ = 0;")
+        text = edit(text, "    DkGpuAddr vbuf[16];", "    bool static_uv = false;\n    DkGpuAddr vbuf[16];")
+        text = edit(text, "                vbuf[i] = addr;", """                if (i == 0) static_uv = true;
+                vbuf[i] = addr;""")
+        text = edit(text, "AnyStageWraps(s) && UnitTexcoords(s, a);",
+                    "AnyStageWraps(s) && (static_uv ? uv_cache_.Unit(s, a) : UnitTexcoords(s, a));")
     put("switch/" + path.relative_to(host).as_posix(), text)
 
 # Keep the regular 4-port libnx input route and vibration. No corner menu.
@@ -258,7 +266,7 @@ text = texture06.settings(text, edit)
 text = geometry08.settings(text, edit)
 text = edit(text, '{"state_tracking", gpu::g_track_state}', '{"register_banks", true}')
 text = edit(text, "g_texture_check_frames = 8", "g_texture_check_frames = 1")
-text = edit(text, 'FNR3_NX_BUILD, FNR3_NX_STAMP', '"THPS4 NX 0.8", "Xbox 4928"')
+text = edit(text, 'FNR3_NX_BUILD, FNR3_NX_STAMP', '"THPS4 NX 0.9", "Xbox 4928"')
 text = edit(text, part(main, (164, 164)), '    gpu::g_track_state = false;  // The 4928 HLE writes state directly.\n')
 text = edit(text, 't["fps_cap"].value_or(s.fps_cap)', 'std::clamp<uint32_t>(t["fps_cap"].value_or(s.fps_cap), 1, 60)')
 text = edit(text, 't["render_percent"].value_or(s.render_percent)', 'std::clamp<uint32_t>(t["render_percent"].value_or(s.render_percent), 25, 100)')

@@ -106,6 +106,7 @@ py -3.12 -B tests/timing06.py
 py -3.12 -B tests/math07.py
 py -3.12 -B tests/geometry07.py
 py -3.12 -B tests/geometry08.py --bench
+py -3.12 -B tests/uv09.py --bench
 py -3.12 -B tests/queue07.py
 py -3.12 -B tests/gpu07.py
 ```
@@ -229,6 +230,25 @@ on the host. The threaded replay with --verify-state independently compares
 cached geometry with the bytes at capture time. On Switch, the static vertex
 bindings line counts bytes bound from the slot, including indices. The first
 use can still require a copy. Check frame pacing and GPU times separately.
+
+### San Francisco in 0.9
+
+Run the city route in a fresh test folder. It uses the game's unlock
+menu on a disposable host profile and enters Free Skate. The script
+checks both level files and a sustained run of nonempty frames including
+a dense stretch of draw calls. The reference run saves sampled images.
+
+```powershell
+py -3.12 -B tests/run.py sf09 --san-francisco --verify-state --verify-quads --verify-shadows
+py -3.12 -B tests/run.py sfref09 --san-francisco --reference --verify-shadows
+```
+
+The queue test compares register updates against a full scan at field
+boundaries and across mixed writes. The UV benchmark repeats a small
+immutable mesh on the host. A new geometry generation, offset or vertex
+count makes the renderer check the data again. Texture transforms and
+generated coordinates are checked on every draw. Use the same camera
+route and clocks to measure the effect on a console.
 
 ### Check shaders
 

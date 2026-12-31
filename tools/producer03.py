@@ -35,11 +35,6 @@ def runtime(path, source, edit):
             raise ValueError("Recheck 4928 viewport and attribute writers")
 
     if path == "gpu/render_thread.cpp":
-        patch("            const bool bank = device && (r.off == At(s, &s.simple) || r.off == At(s, &s.vsc));",
-              """            // Only ranges listed in StateRanges participate. Keep deferred
-            // RS/TSS and the index/FVF group unconditional. The device's
-            // remaining plain ranges have explicit writer notifications.
-            const bool bank = device && (r.off == At(s, &s.simple) || r.off >= At(s, &s.vsc));""")
         patch("            // straight to the written blocks, each cut to the ranges it overlaps",
               """            previous_device_ = false;
             // straight to the written blocks, each cut to the ranges it overlaps""")
