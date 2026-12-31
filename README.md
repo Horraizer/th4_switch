@@ -30,7 +30,7 @@ For an existing SD install, use the [small update](docs/BUILD.md#updating).
 The renderer reuses unchanged draw state and geometry and keeps the
 original view distance. Version 0.12 reduces CPU work in material and particle
 processing, texture binding, command dispatch and render state updates.
-A second Free Skate route checks all nine levels. With 0.12 installed, replace
+A second Free Skate route checks all nine levels. With 0.11 installed, replace
 only `THPS4.nro`. Keep the settings and shader cache on your SD card.
 
 Earlier versions optimized the camera visibility and
