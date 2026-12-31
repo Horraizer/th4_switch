@@ -13,6 +13,7 @@ Running preparation again regenerates the files in `work/`.
 | --- | --- |
 | [deps.py](../tools/deps.py) | The exact Xbox recompiler, Android port and Switch renderer revisions. |
 | [prepare.py](../tools/prepare.py) | Source selection, XDK 4928 hooks, memory aliases, Switch startup and the PC harness. |
+| [resources.py](../tools/resources.py) | Guest allocation errors, thread startup, sound buffers and target retirement. |
 | [particles.py](../tools/particles.py) | How the command reader recognizes complete quad lists and resumes after other packets. |
 | [optimize.py](../tools/optimize.py) | State submission, deko3d bindings, file caching, controller polling and audio fallback. |
 | [shadows.py](../tools/shadows.py) | How the renderer and test harness track the shadow map and receiving surface. |
@@ -53,8 +54,13 @@ The PC harness uses scripted controls and opens no audio output device.
 ```powershell
 $env:PATH = "C:/Strawberry/c/bin;" + $env:PATH
 py -3.12 -B tools/build.py --test-build --jobs 6
+py -3.12 -B tests/resource_checks.py
 py -3.12 -B tests/identity.py identity01
 ```
+
+The Windows resource test injects allocation and thread startup failures and checks
+surface replacement with a simulated GPU queue. Run the Switch build separately to
+check actual GPU behavior.
 
 The identity test checks the supported executable and rejects modified,
 truncated and missing inputs.

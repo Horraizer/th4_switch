@@ -10,6 +10,7 @@ from particles import overlay
 import deps
 import shadows
 import optimize
+import resources
 
 root = Path(__file__).resolve().parents[1]
 os.chdir(root)
@@ -120,7 +121,8 @@ for path in runtime.glob("*/*"):
     if sub == "gpu/shaders.cpp":
         text = edit(text, "    float4x4 wv;", "    float4 vattr[16];\n    float4x4 wv;")
         text = edit(text, part(path, (135, 135)), part(sdk / sub, (136, 136)))
-    put("runtime/" + sub, optimize.runtime(sub, overlay(sub, text, edit, read), edit))
+    text = optimize.runtime(sub, overlay(sub, text, edit, read), edit)
+    put("runtime/" + sub, resources.runtime(sub, text, edit))
 
 put("switch/render_cache.h", read(Path("tools/render_cache.h")))
 put("switch/fps_toggle.h", read(Path("tools/fps_toggle.h")))
@@ -138,7 +140,7 @@ for path in [host / name for name in switch_files.split()] + list((host / "compa
     if path.name == "ui.cpp":
         text = text.split("    io.BackendFlags |=")[0] + "}\n}  // namespace ui\n"
     if path.name == "deko.cpp":
-        text = optimize.deko(shadows.deko(text, edit), edit)
+        text = resources.deko(optimize.deko(shadows.deko(text, edit), edit), edit)
         # Initialize the font and GPU resources once, even for hidden startup.
         text = edit(text, '#include "host.h"', '#include "host.h"\nnamespace host { bool ShowFps(); }')
         text = edit(text, '#include "menu.h"', "")
@@ -217,7 +219,10 @@ hooks = '#include <atomic>\n'
 hooks += part(game / "hooks.cpp", (4, 4), (16, 17), (25, 32), (107, 134), (716, 722), (724, 726),
               (729, 744), (759, 759), (761, 763), (765, 767), (880, 932))
 hooks += part(game / "bridge.cpp", (904, 907), (924, 951))
-put("src/hooks.cpp", hooks)
+put("src/hooks.cpp", resources.hooks(hooks, edit))
+unit = "generated/x86_recomp.9.cpp"
+if (work / unit).is_file():
+    put(unit, resources.guarded_insert(read(work / unit)))
 put("src/game_info.cpp", """#include "app/app.h"
 
 #ifdef __SWITCH__
