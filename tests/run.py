@@ -157,25 +157,13 @@ if args.verify_state:
         saved += skipped
     print("Header check", periods*600, "frames,", calls, "states,", available, "headers,", saved, "skipped,", saved*32, "bytes avoided")
 if args.verify_quads:
-    submitted = re.findall(r"UP batches: lists (\d+), merged (\d+), ring bytes avoided (\d+)", text)
-    verified = re.findall(r"verified batches: lists (\d+), calls (\d+), bytes (\d+)", text)
-    periods = int(match.group(1)) // 600
-    if periods < 3 or len(submitted) < periods or len(verified) < periods:
-        sys.exit("Missing quad verification period")
-    total = calls = volume = 0
-    for i in range(periods):
-        n, merged, size = map(int, submitted[i])
-        # Coasting through a full revert interval can leave only disjoint
-        # lists. Keep all byte/count checks, and require merges on the tour.
-        minimum = 0 if args.revert_tour else 1
-        if not minimum <= merged < n or size == 0 or (n, n-merged, size) != tuple(map(int, verified[i])):
-            sys.exit("Quad check failed in period " + str(i+1))
-        total += n
-        calls += n - merged
-        volume += size
-    if total <= calls:
-        sys.exit("No verified list merges on the route")
-    print("Quad check", periods * 600, "frames,", total, "lists,", calls, "draws,", volume, "bytes")
+    import batches17
+    try:
+        checked, total, calls, volume = batches17.check(
+            text, int(match.group(1)), sweep=args.sweep, revert=args.revert_tour)
+    except ValueError as exc:
+        sys.exit(str(exc))
+    print("Quad check", checked, "frames,", total, "lists,", calls, "draws,", volume, "bytes")
 if args.verify_shadows:
     if args.reference:
         rows = re.findall(r"shadow pixels darker=(\d+) restored=(\d+) occluded=(\d+)", text)

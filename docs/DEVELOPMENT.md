@@ -346,6 +346,7 @@ Run these in the prepared tree after building the host tests.
 
 ```powershell
 py -3.12 -B tests/pair17.py
+py -3.12 -B tests/batches17.py
 py -3.12 -B tests/scene17.py
 py -3.12 -B tests/traverse11.py
 py -3.12 -B tests/queue17.py
