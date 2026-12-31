@@ -24,8 +24,8 @@ def scan():
         name = path.as_posix()
         if not set(name.encode("ascii")) <= allowed:
             raise SystemExit("Invalid path")
-        if path.is_file() and (name.startswith("tests/") or name.startswith("tools/") or
-                               (name.startswith("work/") and not name.startswith("work/input/"))):
+        if (name.startswith(("tests/", "tools/")) or
+                (name.startswith("work/") and not name.startswith("work/input/"))) and path.is_file():
             files.append(path)
     for path in files:
         if re.search(rb"[^\x09\x0A\x0D\x20-\x7e]", path.read_bytes()):

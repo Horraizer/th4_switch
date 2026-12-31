@@ -36,7 +36,7 @@ If you already have the source, open PowerShell at the repository root
 and run just the PATH command. Run all remaining commands from this root.
 
 To reproduce this release from a fresh clone, run
-`git switch --detach v0.14` before source preparation.
+`git switch --detach v0.15` before source preparation.
 
 ## Prepare the source
 
@@ -139,24 +139,24 @@ place. After a new build, create a local ZIP containing the executable
 and the example settings. This path works without a shader cache.
 
 ```powershell
-py -3.12 -B tools/update.py update14
-py -3.12 -B tools/update.py update14 --check
+py -3.12 -B tools/update.py update15
+py -3.12 -B tools/update.py update15 --check
 ```
 
 If you built the optional [shader cache](DEVELOPMENT.md#check-shaders),
 use the following pair of commands instead.
 
 ```powershell
-py -3.12 -B tools/update.py update14 --cache logs/cache01/shadercache
-py -3.12 -B tools/update.py update14 --cache logs/cache01/shadercache --check
+py -3.12 -B tools/update.py update15 --cache logs/cache01/shadercache
+py -3.12 -B tools/update.py update15 --cache logs/cache01/shadercache --check
 ```
 
-Extract `out/update14.zip`
+Extract `out/update15.zip`
 at the SD root. Keep any additional shaders on the card. If you customized
 your settings, back up the file before extracting. To update only the
 executable, replace `switch/thps4-nx/THPS4.nro`. Existing settings take
 precedence. Check `aspect = "16:9"` and `core_layout = true` for the
-recommended 0.14 defaults, then restart the game. The 0.5 through 0.13 shader caches
+recommended 0.15 defaults, then restart the game. The 0.5 through 0.14 shader caches
 still work. Existing settings without a texture comparison entry
 automatically enable the new check. The static geometry cache also defaults
 to on with older files. To compare a route without it, set
@@ -172,6 +172,13 @@ Keep the actual game executable at its original path. The shortcut requires
 a loader with next-load support and does not install a HOME Menu tile.
 
 ## Diagnostics
+
+For a stance check, ride straight on flat ground in College or San
+Francisco, tap ZR, then let the skater coast. Repeat the same line without
+pressing ZR. In the log, look for `cpu: GPU idle waits` and `empty repeats`.
+The latter counts requests served by an earlier completed wait, with no
+new commands or exposed fence in between. The report covers multiple
+frames, including loading or menus if present in that interval.
 
 Press <kbd>L3</kbd> + <kbd>R3</kbd> together on controller 1. Release both
 sticks between presses. The first press toggles the startup FPS counter.

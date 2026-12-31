@@ -94,7 +94,7 @@ public:
     bool Capture(GeometryBatch& out, uint64_t batch, uint32_t from, uint32_t size,
                  const void* src, uint32_t& at, uint16_t* lo = nullptr, uint16_t* hi = nullptr) {
         const bool indices = lo && hi;
-        if (!store_ || full_ || size < (indices ? 32u : 128u) || size > 65536 ||
+        if (!store_ || full_ || size < (indices ? 6u : 128u) || size > 65536 ||
             (indices && (size & 1u))) return false;
         const uint32_t key = indices ? size | kSavedSpan : size;
         auto& bucket = store_->slots[((from ^ (key * 31u)) * 2654435761u) >> 19];

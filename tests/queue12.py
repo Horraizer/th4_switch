@@ -90,7 +90,7 @@ void check(){
         a.send(s); b.send(s);
         assert(a.b.bytes==b.b.bytes && a.b.cmds.size()==b.b.cmds.size());
         const auto& x=a.b.cmds.back(); const auto& y=b.b.cmds.back();
-        assert(x.op==y.op && x.size==y.size && x.data==y.data && x.vs==y.vs && x.ps==y.ps);
+        assert(x.op==y.op && x.size==y.size && x.data==y.data && x.a==y.a && x.b==y.b && x.c==y.c && x.d==y.d);
         for(auto r:b.ranges_)
             assert(!memcmp((const uint8_t*)&s+r.off,(const uint8_t*)&b.sent_+r.off,r.len));
     };

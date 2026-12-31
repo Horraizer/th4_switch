@@ -1,4 +1,4 @@
-"""Exercise 0.13 and current GeometryStore capture, including cache hits and mutations."""
+"""Compare scalar and vector index capture at the same sizes, including tiny strips."""
 import os, subprocess, sys, tempfile
 from pathlib import Path
 
@@ -59,13 +59,17 @@ void verify(){
     };
     compare(7,p,32,false);
     a.Enable(); b.Enable();
-    for(auto n:{0u,2u,30u,31u,33u,65537u,65538u}) compare(1,p,n,false);
+    for(auto n:{0u,2u,4u,5u,7u,15u,29u,31u,33u,65537u,65538u}) compare(1,p,n,false);
     unsigned seq=0;
     auto check=[&](uint8_t* s,unsigned n){
         // Distinct buckets isolate first fill from the collision policy.
         compare((++seq<<19)^((n|thps::kSavedSpan)*31u),s,n,true);
     };
-    for(unsigned n=32;n<=516;n+=2) check(p+65536-n,n);
+    for(unsigned n=6;n<=516;n+=2) check(p+65536-n,n);
+    for(unsigned n=6;n<=30;n+=2){
+        check(p,n);
+        for(unsigned i=0;i<16;i++) check(p+i,n);
+    }
     for(unsigned n:{1024u,4094u,4096u,16384u,65534u,65536u}) check(p+65536-n,n);
     for(unsigned i=0;i<16;i++) for(unsigned j=0;j<8;j++) check(p+i,32+2*j);
     for(unsigned i=0;i<54;i++){
@@ -110,7 +114,7 @@ int main(int argc,char**){
     if(argc==2){verify();return 0;}
     std::vector<uint8_t> bytes(1600*2048+1);
     for(unsigned i=0;i<bytes.size();i++) bytes[i]=uint8_t(i*73u+(i>>3));
-    for(auto n:{32u,108u,512u,2048u}) for(unsigned hot:{0u,1u}){
+    for(auto n:{6u,8u,16u,22u,30u,32u,108u,512u,2048u}) for(unsigned hot:{0u,1u}){
         double t[2][9];
         for(int r=0;r<9;r++){
             unsigned long long sum[2]{};

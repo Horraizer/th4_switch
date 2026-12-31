@@ -340,6 +340,35 @@ tables. The GPU and queue tests compare state changes, delta packets and
 cache invalidation. Benchmark timings printed by these host checks only
 describe the local compiler and machine.
 
+### Checking a stance change in 0.15
+
+```powershell
+py -3.12 -B tests/idle15.py
+py -3.12 -B tests/compact15.py
+py -3.12 -B tests/queue15.py
+py -3.12 -B tests/gpu15.py
+py -3.12 -B tests/emit15.py
+py -3.12 -B tests/logic15.py
+py -3.12 -B tests/revert15.py stance15
+```
+
+Run these after preparing the game and building the host test program.
+Use a new run name for each stance check. The last command loads College
+twice and compares a straight line to the same script with one right
+trigger press. It checks for a burst of redundant idle requests and
+verifies that the worker still waits after actual work. The host replay
+uses a headless backend, so it cannot measure a physical GPU stall.
+
+- `idle15.py` checks the first wait, every command type, fences and
+  intervening submissions. `queue15.py` exercises the worker under
+  contention, including shutdown and wakeups.
+- `compact15.py` checks surface and shader references after batch growth.
+  `queue14.py` covers short strips and exact index limits.
+- `gpu15.py` checks vertex program register uploads, including mode
+  transitions and hooks. `emit15.py` compares projection and the box
+  caller with their translations. `logic15.py` checks the CPU state,
+  callbacks and writes of segment-triangle tests.
+
 ### Investigating a busy frame in 0.14
 
 Check the three thread placement messages in the log. Compare the same
