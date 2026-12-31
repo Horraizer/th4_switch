@@ -1,5 +1,7 @@
 # Initial FPS visibility. Press L3 + R3 to toggle during play.
 show_fps = true
+# Keep title, render and services on separate cores. False uses host scheduling.
+core_layout = true
 fps_cap = 60
 frame_pacing = "vsync"
 vsync = true

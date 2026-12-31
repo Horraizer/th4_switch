@@ -43,7 +43,7 @@
         return true;
     }
 
-    bool DrawQuads(const State& s, uint32_t count, const void* src) override {
+    bool DrawLists(const State& s, uint32_t prim, uint32_t count, const void* src) override {
         static const bool diag = [] {
             const char* copy = std::getenv("FNR3_DRAW_COPY");
             return std::getenv("FNR3_SYNC_DRAWS") || (copy && !std::strcmp(copy, "0"));
@@ -55,7 +55,7 @@
         QuadResources res;
         CaptureQuadResources(s, res);
         Cmd* tail = cur_->cmds.empty() ? nullptr : &cur_->cmds.back();
-        if (tail && tail->op == Op::Quads && tail->c + count <= 4096 &&
+        if (tail && tail->op == Op::Lists && tail->a == prim && tail->c + count <= 4096 &&
             tail->data + tail->size == cur_->bytes.size() && MatchesQuad(s, res)) {
             Put(src, bytes);
             tail->size += bytes;
@@ -63,7 +63,8 @@
             ++quad_merges_;
         } else {
             SendState(s);
-            Cmd c{Op::Quads};
+            Cmd c{Op::Lists};
+            c.a = prim;
             c.data = Put(src, bytes);
             c.size = bytes;
             c.c = count;

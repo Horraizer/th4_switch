@@ -14,6 +14,9 @@ import resources
 import faststate
 import dynamic
 import geometry
+import producer03
+import gpu03
+import layout03
 
 root = Path(__file__).resolve().parents[1]
 os.chdir(root)
@@ -127,7 +130,15 @@ for path in runtime.glob("*/*"):
     text = optimize.runtime(sub, overlay(sub, text, edit, read), edit)
     text = resources.runtime(sub, text, edit)
     text = geometry.runtime(sub, text, edit)
-    put("runtime/" + sub, faststate.runtime(sub, text, edit))
+    text = layout03.runtime(sub, text, edit)
+    if sub == "kernel/threads.cpp":
+        text = edit(text, "void NameHostThread(const char* name)", "void NameHostThread(const char* name, [[maybe_unused]] bool guest = false)")
+        text = edit(text, "NameHostThread(name);", "NameHostThread(name, true);")
+        text = edit(text, "if (fnr3_place_thread) fnr3_place_thread(2);  // off the title thread's core; it moves itself back",
+                    "if (!guest && fnr3_place_thread) fnr3_place_thread(2);")
+        text = edit(text, "(render, vertical blank, audio mixing) keep every core.", "(render, vertical blank, audio mixing) use their own policy.")
+    text = faststate.runtime(sub, text, edit)
+    put("runtime/" + sub, producer03.runtime(sub, text, edit))
 
 put("runtime/gpu/hud.h", read(Path("tools/hud.h")))
 put("switch/render_cache.h", read(Path("tools/render_cache.h")))
@@ -139,6 +150,8 @@ for path in [host / name for name in switch_files.split()] + list((host / "compa
     if path.is_dir():
         continue
     text = read(path)
+    if path.name == "cores.cpp":
+        text = read(Path("tools/cores.cpp"))
     if path.name == "audio.cpp":
         text = optimize.audio(text, edit)
     if path.name == "gfx_common.h":
@@ -166,6 +179,7 @@ for path in [host / name for name in switch_files.split()] + list((host / "compa
         text = edit(text, "host::OverlaysFrame(swap_w_, swap_h_);", "")
         text = edit(text, "host::OverlaysSecond(fps1, sum / n10);", 'if (overlay_at <= 5) LOGR("THPS4: %.2f presents/s, average %.2f", fps1, sum / n10);')
         text = dynamic.deko(text, edit)
+        text = gpu03.deko(text, edit)
         # Failure erases tx and returns immediately. Successful creation
         # initializes it in place, so avoid a second map lookup.
         text = edit(text, "Tex& t = textures_[key];", "Tex& t = tx;")
@@ -201,9 +215,10 @@ text += '            LOGR("app: output %s", docked ? "docked" : "handheld");\n'
 text += part(main, (654, 656), (659, 663))
 text += "\nvoid ExitGame(X86Context&, uint8_t*) { g_quit = true; }\n"
 text = edit(text, "fnr3-nx", "thps4-nx")
+text = edit(text, "bool g_core_layout = false;", "bool g_core_layout = true;")
 text = edit(text, '{"state_tracking", gpu::g_track_state}', '{"register_banks", true}')
 text = edit(text, "g_texture_check_frames = 8", "g_texture_check_frames = 1")
-text = edit(text, 'FNR3_NX_BUILD, FNR3_NX_STAMP', '"THPS4 NX 0.2", "Xbox 4928"')
+text = edit(text, 'FNR3_NX_BUILD, FNR3_NX_STAMP', '"THPS4 NX 0.3", "Xbox 4928"')
 text = edit(text, part(main, (164, 164)), '    gpu::g_track_state = false;  // The 4928 HLE writes state directly.\n')
 text = edit(text, 't["fps_cap"].value_or(s.fps_cap)', 'std::clamp<uint32_t>(t["fps_cap"].value_or(s.fps_cap), 1, 60)')
 text = edit(text, 't["render_percent"].value_or(s.render_percent)', 'std::clamp<uint32_t>(t["render_percent"].value_or(s.render_percent), 25, 100)')
@@ -237,6 +252,7 @@ hooks = '#include <atomic>\n'
 hooks += part(game / "hooks.cpp", (4, 4), (16, 17), (25, 32), (107, 134), (716, 722), (724, 726),
               (729, 744), (759, 759), (761, 763), (765, 767), (880, 932))
 hooks += part(game / "bridge.cpp", (904, 907), (924, 951))
+hooks = edit(hooks, "once per system per frame, after the previous system's", "before system iteration. A previously completed")
 put("src/switch_prompts.h", read(Path("tools/switch_prompts.h")))
 put("src/hooks.cpp", resources.hooks(hooks, edit) + read(Path("tools/presentation.inc")))
 unit = "generated/x86_recomp.9.cpp"

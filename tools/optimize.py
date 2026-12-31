@@ -85,7 +85,7 @@ struct Batch {
         // renew after any other command and before half a ring could elapse.
         const Op prev = cur_->cmds.empty() ? Op::Flush : cur_->cmds.back().op;
         const bool reuse = !track && sends_ % kGroupRefresh &&
-            (prev == Op::Draw || prev == Op::Quads || prev == Op::Clear);
+            (prev == Op::Draw || prev == Op::Lists || prev == Op::Clear);
         if (read_textures) {
             const size_t before = cur_->bytes.size();
             Delta(&sent_.textures, &s.textures, sizeof(s.textures));
@@ -115,7 +115,7 @@ struct Batch {
 """)
     text = edit(text, "    void Execute(const Batch& b, const Cmd& c) {", """    void Execute(const Batch& b, const Cmd& c) {
 #ifndef __SWITCH__
-        if (audit_state_ && (c.op == Op::Draw || c.op == Op::Clear || c.op == Op::Quads)) VerifyHeaders(b);
+        if (audit_state_ && (c.op == Op::Draw || c.op == Op::Clear || c.op == Op::Lists)) VerifyHeaders(b);
 #endif""")
     text = edit(text, "                ReportQuads();", """                ReportQuads();
                 if (audit_state_) ReportHeaders();""")

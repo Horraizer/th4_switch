@@ -9,8 +9,8 @@ def overlay(name, text, edit, read):
         text = edit(text, old, new)
     if name == "gpu/backend.h":
         anchor = "    virtual void Draw(const State&"
-        change(anchor, """    // Complete unindexed single-stream quad lists. False selects the UP ring.
-    virtual bool DrawQuads(const State&, uint32_t, const void*) { return false; }
+        change(anchor, """    // Complete unindexed single-stream triangle or quad lists. False selects the UP ring.
+    virtual bool DrawLists(const State&, uint32_t, uint32_t, const void*) { return false; }
 """ + anchor)
     if name == "gpu/vertex.cpp":
         decl = "thread_local const std::array<StreamCopy, 16>* t_copies = nullptr;"
@@ -19,7 +19,7 @@ def overlay(name, text, edit, read):
         change("if (!st.vb) continue;", "if (!st.vb && !(t_copies && (*t_copies)[size_t(in.stream)].data)) continue;")
     if name == "gpu/render_thread.cpp":
         change('#include "gpu/vertex.h"', '#include "gpu/vertex.h"\n#include "gpu/texture.h"')
-        change("{ State, Draw, Clear,", "{ State, Draw, Quads, Clear,")
+        change("{ State, Draw, Clear,", "{ State, Draw, Lists, Clear,")
         start = text.index("        std::array<uint32_t, 26> used;")
         end = text.index("        static const bool sync_draws", start)
         track = text[start:end]
@@ -29,40 +29,42 @@ def overlay(name, text, edit, read):
                include("queue.inc") + "\n" + include("../tests/queue_check.inc") + "\n" + anchor)
         change("        CaptureQuadResources(s, res);", """        CaptureQuadResources(s, res);
 #ifndef __SWITCH__
-        RememberQuad(s, count, src, res);
+        RememberQuad(s, prim, count, src, res);
 #endif""")
         change("                inner_->Present(front);", """#ifndef __SWITCH__
                 ReportQuads();
 #endif
                 inner_->Present(front);""")
-        change("            case Op::Draw:", """            case Op::Quads: {
+        change("            case Op::Draw:", """            case Op::Lists: {
                 std::array<StreamCopy, 16> copies{};
                 copies[0] = {{0, 0, c.size}, data};
                 UseStreamCopies(&copies);
 #ifndef __SWITCH__
-                CheckQuad(c.c);
+                CheckQuad(c.a, c.c);
 #endif
-                inner_->Draw(state_, 8, 0, c.c, nullptr);
+                inner_->Draw(state_, c.a, 0, c.c, nullptr);
                 UseStreamCopies(nullptr);
                 break;
             }
             case Op::Draw:""")
         change("    void Present(const Surface& front) override {", """    void Present(const Surface& front) override {
         if (++quad_frames_ == 600) {
-            LOGR("THPS4: 600 frames, UP quads: lists %u, merged %u, ring bytes avoided %llu",
+            LOGR("THPS4: 600 frames, UP batches: lists %u, merged %u, ring bytes avoided %llu",
                  quad_lists_, quad_merges_, (unsigned long long)quad_bytes_);
             quad_frames_ = quad_lists_ = quad_merges_ = 0;
             quad_bytes_ = 0;
         }""")
     if name == "xdk/d3d8.cpp":
         change("    auto stream = g_state.streams[0];\n    g_state.streams[0] = {UpVertices", """    auto stream = g_state.streams[0];
-    if (prim == 8 && !(count & 3) && count <= 4096 &&
+    const bool ribbon = prim == 5 && !(count % 3) && g_state.vs_handle == 0x42 && stride == 16;
+    const bool quads = prim == 8 && !(count & 3) &&
         ((g_state.vs_handle == 0x144 && stride == 28) ||
          (g_state.vs_handle == 0x142 && stride == 24) ||
-         (g_state.vs_handle == 0x042 && stride == 16))) {
+         (g_state.vs_handle == 0x042 && stride == 16));
+    if ((quads || ribbon) && count <= 4096) {
         // Stream 0 comes from the command's owned bytes, with no guest VB.
         g_state.streams[0] = {0, stride};
-        bool queued = g_backend->DrawQuads(g_state, count, vertices);
+        bool queued = g_backend->DrawLists(g_state, prim, count, vertices);
         g_state.streams[0] = stream;
         if (queued) return;
     }
@@ -142,4 +144,10 @@ void DrainPush(uint32_t from, uint32_t to) {
 }
 
 """)
+        anchor = "HLE_STDCALL(D3DDevice_EndPush, 1) {\n    std::lock_guard<std::recursive_mutex> lock(g_lock);\n"
+        change(anchor, anchor + include("endpush.inc"))
+        anchor = "void DrainPushImpl(uint32_t from, uint32_t to) {"
+        change(anchor, include("sparks.inc") + "\n" + anchor)
+        anchor = "        if (!g_im_prim && QuadPacket(p, to, true)) continue;"
+        change(anchor, "        if (!g_im_prim && RibbonPacket(p, to)) continue;\n" + anchor)
     return text

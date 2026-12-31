@@ -26,6 +26,7 @@ The scripts look for MinGW in `C:/Strawberry/c/bin` and start Bash from
 `C:/msys64/opt/devkitpro` for the Switch build.
 
 ```powershell
+# From a writable ASCII path such as D:/dev
 git clone https://github.com/Horraizer/th4_switch.git
 Set-Location th4_switch
 $env:PATH = "C:/Strawberry/c/bin;" + $env:PATH
@@ -33,6 +34,9 @@ $env:PATH = "C:/Strawberry/c/bin;" + $env:PATH
 
 If you already have the source, open PowerShell at the repository root
 and run just the PATH command. Run all remaining commands from this root.
+
+To reproduce this release from a fresh clone, run
+`git switch --detach v0.3` before source preparation.
 
 ## Prepare the source
 
@@ -76,6 +80,12 @@ Letter case does not matter.
 
 ## Build and verify
 
+For a first build, these three commands produce a verified SD directory.
+The playable file is `build/nx/thps4.nro`. Staging copies it to
+`out/sd/switch/thps4-nx/THPS4.nro` with the exact launch filename.
+You can build and launch without a precompiled shader cache.
+
+
 ```powershell
 py -3.12 -B tools/build.py --recompile --jobs 6
 py -3.12 -B tools/stage.py
@@ -98,8 +108,8 @@ name and use it for both commands. The shortcut `tools/build.py --verify`
 always checks the default `out/sd/` folder.
 
 ```powershell
-py -3.12 -B tools/stage.py --name sd02
-py -3.12 -B tools/stage.py --check --name sd02
+py -3.12 -B tools/stage.py --name sd03
+py -3.12 -B tools/stage.py --check --name sd03
 ```
 
 ## Launch on Switch
@@ -125,19 +135,28 @@ font and menu strings in memory. Original artwork and movies remain intact.
 ## Updating
 
 If you already have the game on your SD card, leave `game/` and `hdd/` in
-place. After a new build, create a local ZIP with just the executable,
-settings and optionally the compiled [shader cache](DEVELOPMENT.md#check-shaders).
+place. After a new build, create a local ZIP containing the executable
+and the example settings. This path works without a shader cache.
 
 ```powershell
-py -3.12 -B tools/update.py update02 --cache logs/cache01/shadercache
-py -3.12 -B tools/update.py update02 --cache logs/cache01/shadercache --check
+py -3.12 -B tools/update.py update03
+py -3.12 -B tools/update.py update03 --check
 ```
 
-Omit `--cache` in both commands for a smaller update. Extract `out/update02.zip`
+If you built the optional [shader cache](DEVELOPMENT.md#check-shaders),
+use the following pair of commands instead.
+
+```powershell
+py -3.12 -B tools/update.py update03 --cache logs/cache01/shadercache
+py -3.12 -B tools/update.py update03 --cache logs/cache01/shadercache --check
+```
+
+Extract `out/update03.zip`
 at the SD root. Keep any additional shaders on the card. If you customized
-your settings, preserve your file and set `aspect = "16:9"` there instead
-of overwriting it. Restart the game to apply the setting. Copying only the
-NRO keeps the old aspect setting.
+your settings, back up the file before extracting. To update only the
+executable, replace `switch/thps4-nx/THPS4.nro`. Existing settings take
+precedence. Check `aspect = "16:9"` and `core_layout = true` for the
+recommended 0.3 defaults, then restart the game.
 
 For a custom hbmenu icon, put your own square 256x256 JPEG at `out/icon.jpg`
 before running `tools/build.py`. Both NROs use that image. The optional
@@ -156,6 +175,7 @@ For a persistent setting, edit the staged
 
 | Setting | Effect |
 | --- | --- |
+| `core_layout = true` | Run game threads on core 1, rendering on 2 and services on 0. Set false for host scheduling of render and services. |
 | `show_fps = false` | Start with the counter hidden. The shortcut still works. |
 | `gpu_draw_times = true` | Enable detailed timing for diagnostics. Add this line if absent. |
 

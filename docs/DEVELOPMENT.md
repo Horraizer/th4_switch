@@ -18,6 +18,10 @@ Running preparation again regenerates the files in `work/`.
 | [optimize.py](../tools/optimize.py) | State submission, deko3d bindings, file caching, controller polling and audio fallback. |
 | [faststate.py](../tools/faststate.py) | Register write coverage and the full-state verification path. |
 | [geometry.py](../tools/geometry.py) | Index ranges on immutable snapshots and byte-checked reuse within one batch. |
+| [cores.cpp](../tools/cores.cpp) | Current-thread placement, process mask and confirmation in the startup log. |
+| [layout03.py](../tools/layout03.py) | Per-thread fixed function layout and per-draw input formats. |
+| [producer03.py](../tools/producer03.py) | Which state changes mark additional register blocks for comparison. |
+| [gpu03.py](../tools/gpu03.py) | Pipeline state reuse across texture, viewport and constant updates. |
 | [dynamic.py](../tools/dynamic.py) | Command invalidation and the separate [HUD viewport](../tools/hud.h). |
 | [presentation.inc](../tools/presentation.inc) | [Switch glyphs](../tools/switch_prompts.h), literal button names and host camera checks. |
 | [shadows.py](../tools/shadows.py) | How the renderer and test harness track the shadow map and receiving surface. |
@@ -26,9 +30,11 @@ Running preparation again regenerates the files in `work/`.
 
 1. **Decode the packet.** Start in `work/runtime/xdk/d3d8.cpp`.
    [packet.inc](../tools/packet.inc) handles the supported immediate quad
-   layout. The ordinary decoder remains available for other commands.
+   layout. [EndPush](../tools/endpush.inc) commits the game's library
+   packets before scratch reuse. [RibbonPacket](../tools/sparks.inc)
+   handles consecutive triangle arrays. Other commands use the ordered decoder.
 2. **Submit in order.** In `work/runtime/gpu/render_thread.cpp`,
-   [queue.inc](../tools/queue.inc) can append quads to the previous list
+   [queue.inc](../tools/queue.inc) can append quads or triangles to a list of the same primitive
    when the state and resources still match. The queue owns the copied
    vertices so the game can reuse its memory.
 3. **Bind the GPU state.** In `work/switch/deko.cpp`,
@@ -64,6 +70,10 @@ py -3.12 -B tests/presentation.py
 py -3.12 -B tests/forwarder.py
 py -3.12 -B tests/dynamic.py
 py -3.12 -B tests/geometry.py
+py -3.12 -B tests/cores.py
+py -3.12 -B tests/gpu03.py
+py -3.12 -B tests/producer03.py
+py -3.12 -B tests/layout03.py
 py -3.12 -B tests/texture_samples.py
 ```
 
@@ -101,10 +111,25 @@ py -3.12 -B tests/run.py standard01 --standard --reference --verify-shadows
 ```
 
 All three runs use [the same controller script](../tests/college.txt).
-The threaded run records the submitted state, quad data and shader inputs.
+The threaded run records submitted state, quad and triangle data and shader inputs.
 The CPU reference run saves images in `logs/reference01/cap/`. The two
 modes can advance at different speeds. Neither measures Switch frame time,
 hardware image quality or sound quality.
+
+### Check the Switch build
+
+Use application mode and stock clocks. In the log, confirm that the title,
+render and service lines show cores 1, 2 and 0 respectively. A refused
+mask or unavailable layout means the requested split was not confirmed.
+For a comparison set `core_layout = false` and restart with everything
+else unchanged. Repeat the same College approach to the trees and compare
+draw counts, frame times and long gaps in the ten-second reports.
+
+Check sparks in a sustained grind such as a 50-50. A boardslide can
+disable sparks. Check the blood setting and try a head impact with a
+fall animation that emits blood. Both depend on the original game logic.
+The PC packet tests cover the mapped EndPush, including a split ribbon,
+buffer reuse and invalid ends. They cannot confirm final Switch pixels.
 
 ### Check shaders
 

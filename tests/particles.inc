@@ -24,7 +24,7 @@ struct PacketProbe final : gpu::Backend {
         draws.push_back(count);
         modes.push_back(s.simple[0x304 / 4]);
         if (!gpu::Assemble(s, prim, start, count, ip, a) || a.buffer_count != 1 ||
-            a.native_prim != 8 || a.buffers[0].bytes != count * s.streams[0].stride || a.draw_count != count) {
+            (prim == 5 ? a.native_prim != 0 || a.topology != gpu::Topology::Triangles : a.native_prim != 8) || a.buffers[0].bytes != count * s.streams[0].stride || a.draw_count != count) {
             ok = false;
             return;
         }
@@ -241,6 +241,61 @@ int CheckParticlePackets() {
         check("unchanged_swap", {});
         hook(37, true, true);
         check("rewound_same_addr", {4});
+        // Real 4928 path: the game calls its allocator, then the mapped
+        // EndPush, without HLE BeginPush. Do not fabricate the committed tail.
+        auto finish = [&](int kind) {
+            const bool sparks = kind == 1 || kind == 2;
+            const uint32_t at = start + 8;
+            g_walk = g_scratch_push = start;
+            g_scratch_size = 0x10000;
+            W32(kDevice, start);
+            W32(kDevice + 4, start + 0xF000);
+            PushAlloc(ctx, kernel::g_base);
+            W32(kDevice, at);
+            W32(start, 0x40304);
+            W32(start + 4, 1);
+            PushAlloc(ctx, kernel::g_base);
+            g_state.vs_handle = sparks ? 0x42 : 0x142;
+            if (sparks) {
+                const uint32_t block = kind == 1 ? 336 : 2016;
+                packet(51, block);
+                commands[1] = 5;
+                if (kind == 2) {
+                    commands.resize(commands.size() - 2);
+                    commands.push_back(0x40001818u | (336 << 18));
+                    for (uint32_t i = 0; i < 336; ++i)
+                        commands.push_back(expected.emplace_back(52 * 4096 + i));
+                    commands.insert(commands.end(), {0x417FC, 0});
+                }
+            } else packet(50);
+            std::memcpy(HostPtr(at), commands.data(), commands.size()*4);
+            uint32_t end = at + uint32_t(commands.size()) * 4;
+            commands.clear();
+            if (kind == 3) end = start + 0x10004;
+            if (kind == 4) end -= 4;
+            if (kind == 5) end -= 1;
+            if (kind == 6) end = start;
+            ctx.esp = 0x1E0000;
+            W32(ctx.esp, sparks ? 0x47F7A : 0x45A91);
+            W32(ctx.esp+4, end);
+            GUEST(D3DDevice_EndPush)(ctx, kernel::g_base);
+            if (ctx.eax != end) {
+                std::printf("FAIL EndPush return %x expected %x\n", ctx.eax, end);
+                probe->ok = false;
+            }
+            Walk(R32(kDevice));
+            DrawDrain(ctx, kernel::g_base);
+            PushKick(ctx, kernel::g_base);
+            d3d::DrainLibPushFrame();
+            if (kind >= 3) {
+                expected.clear();
+                check("invalid_end", {});
+            } else if (!sparks) check("blood_end", {4}, {1});
+            else if (kind == 1) check("sparks_end", {84}, {1});
+            else check("sparks_split_end", {588}, {1});
+        };
+        for (int kind = 0; kind <= 6; ++kind) finish(kind);
+        finish(0);
         auto prewalk = [&](bool mixed) {
             W32(kDevice, start);
             PushAlloc(ctx, kernel::g_base);

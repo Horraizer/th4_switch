@@ -14,7 +14,7 @@ p.add_argument("--reference", action="store_true")
 p.add_argument("--standard", action="store_true", help="Use the original 4:3 camera")
 p.add_argument("--quick", action="store_true")
 p.add_argument("--verify-state", action="store_true", help="Verify threaded resources before every draw and clear")
-p.add_argument("--verify-quads", action="store_true", help="Compare full threaded quad input to the assembled results")
+p.add_argument("--verify-quads", action="store_true", help="Compare full threaded quad and triangle input to the assembled results")
 p.add_argument("--verify-shadows", action="store_true", help="Check the projected shadow on College")
 args = p.parse_args()
 if args.verify_state:
@@ -91,8 +91,8 @@ if args.verify_state:
         saved += skipped
     print("Header check", periods*600, "frames,", calls, "states,", available, "headers,", saved, "skipped,", saved*32, "bytes avoided")
 if args.verify_quads:
-    submitted = re.findall(r"UP quads: lists (\d+), merged (\d+), ring bytes avoided (\d+)", text)
-    verified = re.findall(r"verified quads: lists (\d+), calls (\d+), bytes (\d+)", text)
+    submitted = re.findall(r"UP batches: lists (\d+), merged (\d+), ring bytes avoided (\d+)", text)
+    verified = re.findall(r"verified batches: lists (\d+), calls (\d+), bytes (\d+)", text)
     periods = int(match.group(1)) // 600
     if periods < 3 or len(submitted) < periods or len(verified) < periods:
         sys.exit("Missing quad verification period")
