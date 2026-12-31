@@ -20,12 +20,14 @@ probe = r"""
 #include <cstring>
 #include <mutex>
 #include <smmintrin.h>
+#include <type_traits>
 #include "gpu/state.h"
 using namespace gpu;
 State g_state;
 namespace d3d { gpu::State& State() { return g_state; } }
 namespace gpu { void ApplyPixelConstants(State&, uint32_t, uint32_t) {} }
 static std::recursive_mutex g_lock;
+namespace kernel { struct Args; }
 using Args = std::array<uint32_t, 3>;
 #define HLE_STDCALL(name,n) int name(Args a)
 #define HLE_WRAP(name,n) void name(Args a)
@@ -35,7 +37,9 @@ void* HostPtr(uint32_t at) { return buf + at; }
 uint32_t R32(uint32_t at) { return at; }
 float GF(uint32_t at) { return float(at); }
 float ArgF(Args a, size_t i) { return float(a[i]); }
-""" + part(d, "float ZScale(", "    // the viewport as") + "\n}\n" + \
+""" + part(d, "template<class Args>\nstatic inline std::array<uint32_t, 3> DrawWords13(",
+           "HLE_STDCALL(D3DDevice_SetStreamSource,") + \
+    part(d, "float ZScale(", "    // the viewport as") + "\n}\n" + \
     part(d, "HLE_STDCALL(D3DDevice_SetViewport,", "// render states") + \
     part(d, "HLE_STDCALL(D3DDevice_SetTransform,", "// resources in use") + \
     part(d, "HLE_STDCALL(D3DDevice_SetPixelShaderConstant,", "// drawing") + \
