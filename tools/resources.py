@@ -8,7 +8,29 @@ def runtime(path, source, edit):
 
     if path in ("kernel/memory.h", "kernel/memory.cpp"):
         patch("void ReserveImage(", "bool ReserveImage(")
+        patch("void FreeContiguous(uint32_t va)",
+              "uint32_t ReplaceAudioBuffer(uint32_t old, uint32_t size);\nvoid FreeContiguous(uint32_t va)")
     if path == "kernel/memory.cpp":
+        patch("void FreeContiguous(uint32_t va) {", """// During a resize the old pages may be the only space for the new buffer.
+uint32_t ReplaceAudioBuffer(uint32_t old, uint32_t size) {
+    if (!size || size > kPhysicalSize) return 0;
+    std::lock_guard<std::recursive_mutex> lock(g_lock);
+    if (!old) return AllocContiguous(size, 0, 0xFFFFFFFF, 4);
+    const uint32_t before = g_contig.SizeOf(old);
+    if (!before) return 0;
+    if (((size + kPage - 1) & ~(kPage - 1)) == before) {
+        std::memset(g_base + old, 0, before);
+        return old;
+    }
+    // Only release the range metadata. No other thread can claim the pages
+    // while we hold g_lock. A failed allocation did not touch the contents.
+    g_contig.Free(old);
+    const uint32_t addr = AllocContiguous(size, 0, 0xFFFFFFFF, 4);
+    if (!addr) g_contig.Alloc(before, kPage, old, old + before - 1, false);
+    return addr;
+}
+
+void FreeContiguous(uint32_t va) {""")
         patch("    g_user.Remove(b, e - b);", """    if (!size || uint64_t(base) + size > kUserHigh || e <= b ||
         !g_user.IsFree(b, e - b) || !Commit(b, e - b)) return false;
     g_user.Remove(b, e - b);""")
@@ -50,9 +72,12 @@ def runtime(path, source, edit):
         LOGE("boot: could not start the title thread");
         return false;
     }""")
+    if path in ("kernel/kernel.h", "kernel/threads.cpp"):
+        patch("void StartHostThread(", "bool StartHostThread(")
     if path == "kernel/kernel.h":
         patch("void StartThread(ThreadRef t);", "bool StartThread(ThreadRef t);\nvoid UnbindFailedThread(Thread& t);")
     if path == "kernel/objects.cpp":
+        patch('        g_dpc_thread = true;\n        StartHostThread("dpc",', '        g_dpc_thread = StartHostThread("dpc",')
         patch("ObjectRef FromPointer(uint32_t guest) {", """// Only for a thread whose host entry never started.
 void UnbindFailedThread(Thread& t) {
     std::lock_guard<std::mutex> lock(g_ptr_lock);
@@ -120,7 +145,7 @@ bool SetupGuestBlocks(""")
     return false;""")
         patch("    SetupGuestBlocks(*t, 0x20000, 0x100);", """    if (!SetupGuestBlocks(*t, 0x20000, 0x100)) {
         LOGE("thread: no guest memory for %s", name);
-        return;
+        return false;
     }""")
         patch("    Spawn([t, fn, n] {", "    if (!Spawn([t, fn, n] {")
         patch("        fn(ctx);\n        t_current.reset();\n    });", """        fn(ctx);
@@ -129,7 +154,9 @@ bool SetupGuestBlocks(""")
     })) {
         DropUnstartedThread(*t);
         LOGE("thread: could not start %s", name);
-    }""")
+        return false;
+    }
+    return true;""")
         patch("        Unregister(t);", "        Unregister(t);\n        DropExecutionBlocks(*t);")
     if path == "kernel/xboxkrnl.cpp":
         for h, i in [("handle_out", "id_out"), ("a[0]", "a[1]")]:
@@ -145,7 +172,19 @@ bool SetupGuestBlocks(""")
         if ({i}) W32({i}, 0);
         return kNoMemory;
     }}""")
+    if path == "xdk/d3d8.cpp":
+        patch('        if (!started) StartHostThread("vertical blank", VerticalBlank);\n        started = true;',
+              '        if (!started) started = StartHostThread("vertical blank", VerticalBlank);')
     if path == "xdk/dsound.cpp":
+        patch("""    if (g_started) return;
+    g_started = true;
+    audio::StartOutput(Render);""", """    static bool pumping = false;
+    if (pumping) return;
+    if (!g_started) {
+        g_started = true;
+        audio::StartOutput(Render);
+    }""")
+        patch('    StartHostThread("dsound",', '    pumping = StartHostThread("dsound",')
         patch("    uint32_t obj = mem::AllocSystem(0x40);\n    std::memset(HostPtr(obj), 0, 0x40);",
               "    uint32_t obj = mem::AllocSystem(0x40);\n    if (!obj) return 0x8007000Eu;\n    std::memset(HostPtr(obj), 0, 0x40);")
         patch("        v.bytes = v.play_len = v.loop_len = bytes;", """        if (!v.owned) {
@@ -155,8 +194,9 @@ bool SetupGuestBlocks(""")
         }
         v.bytes = v.play_len = v.loop_len = bytes;""")
         patch("    // the library frees its own memory, and makes it again for a size with no data", """    // Keep the previous playable buffer until its replacement exists.
-    const uint32_t next = !a[1] && a[2] ? mem::AllocContiguous(a[2], 0, 0xFFFFFFFF, 4) : 0;
+    const uint32_t next = !a[1] && a[2] ? mem::ReplaceAudioBuffer(v.owned, a[2]) : 0;
     if (!a[1] && a[2] && !next) return 0x8007000Eu;""")
+        patch("    if (v.owned && v.owned != a[1]) {", "    if (!next && v.owned && v.owned != a[1]) {")
         patch("    if (!a[1] && a[2]) v.data = v.owned = mem::AllocContiguous(a[2], 0, 0xFFFFFFFF, 4);",
               "    if (next) v.data = v.owned = next;")
     return source

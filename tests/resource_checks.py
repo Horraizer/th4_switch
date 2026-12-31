@@ -128,6 +128,27 @@ int main() {
     args[2] = 2*kPage;
     assert(!SetBufferData(v,args) && v.data && v.data != old && !AllocationSize(old));
     FreeContiguous(v.owned);
+    // A full pool can still resize its only replaceable object.
+    constexpr unsigned mib = 1u << 20;
+    v = {};
+    v.data = v.owned = AllocContiguous(mib,0,~0u,4);
+    unsigned filler = AllocContiguous(62*mib,0,~0u,4);
+    assert(filler && v.owned);
+    old = v.data;
+    mem::Base()[old] = 42;
+    v.pos = 5;
+    args[2] = mib;
+    assert(!SetBufferData(v,args) && v.owned == old && !mem::Base()[old] && !v.pos);
+    mem::Base()[old] = 17;
+    args[2] = 2*mib;
+    assert(SetBufferData(v,args) == 0x8007000e && v.data == old && v.bytes == mib);
+    assert(AllocationSize(old) == mib && mem::Base()[old] == 17);
+    args[2] = kPage;
+    assert(!SetBufferData(v,args) && AllocationSize(v.owned) == kPage);
+    args[2] = mib;
+    assert(!SetBufferData(v,args) && AllocationSize(v.owned) == mib);
+    FreeContiguous(v.owned);
+    FreeContiguous(filler);
     auto ref = std::make_shared<unsigned>(1);
     assert(!Spawn([ref] { assert(false); }) && ref.use_count() == 1);
     unsigned list = cell + 32, node = cell + 64;
