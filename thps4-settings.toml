@@ -12,3 +12,5 @@ antialiasing = "off"
 anisotropic_filtering = 2
 language = "auto"
 texture_check_frames = 1
+# Compare full texture bytes before hashing. False disables the snapshot buffer.
+texture_compare = true

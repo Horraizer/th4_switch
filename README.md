@@ -1,7 +1,7 @@
 # ![Tony Hawk's Pro Skater 4 for Nintendo Switch](art/switch.svg)
 
 <p align="center">
-  <a href="https://github.com/Horraizer/th4_switch/releases/tag/v0.5"><strong>Release 0.5</strong></a> &middot;
+  <a href="https://github.com/Horraizer/th4_switch/releases/tag/v0.6"><strong>Release 0.6</strong></a> &middot;
   <a href="docs/BUILD.md"><strong>Build guide</strong></a> &middot;
   <a href="#controls"><strong>Controls</strong></a> &middot;
   <a href="docs/DEVELOPMENT.md"><strong>Tests</strong></a>
@@ -22,16 +22,17 @@ version of **Tony Hawk's Pro Skater 4** into C++ and renders it with
 
 ## Status
 
-The target is **60 FPS at stock clocks** with VSync. Version 0.5 uses
+The target is **60 FPS at stock clocks** with VSync. Version 0.6 uses
 the Xbox widescreen camera and fits the HUD to its original proportions.
 Choose `16:9` (default) or `4:3` in [settings](thps4-settings.toml).
 
 For an existing SD install, use the [small update](docs/BUILD.md#updating).
 The renderer reuses unchanged draw state and geometry and keeps the
-original view distance. Version 0.5 speeds up visibility tests, tracks only
-changed resource bindings within a batch and avoids an intermediate
-copy for eligible DXT uploads. It keeps separate cores for the game,
-renderer and services, plus the restored grind and fall effects.
+original view distance. Version 0.6 reduces CPU work on busy streets by
+updating common buffer references directly, checking smaller regions of
+draw state and packing vertex snapshots in one step. The renderer can
+reuse a texture signature after a full byte comparison. Game, rendering
+and service threads keep their separate cores.
 The [test guide](docs/DEVELOPMENT.md) explains which checks run
 on a PC and what still needs a Switch.
 
@@ -40,7 +41,7 @@ on a PC and what still needs a Switch.
 | Build | Windows builds the Switch program and verifies the SD folder. |
 | College | The PC replay checks input, draw order and projected shadows. |
 | Levels | The PC tour loaded nine levels. Full progression still needs playtesting. |
-| Switch | 0.2 ran on hardware. Check 0.5 frame times and effects at stock clocks. |
+| Switch | 0.5 ran on hardware. Check 0.6 frame times and effects at stock clocks. |
 | Network | Online play and System Link are outside this release. |
 
 ## Controls

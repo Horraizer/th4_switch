@@ -19,7 +19,11 @@ import producer03
 import gpu03
 import gpu04
 import texture05
+import texture06
 import submit05
+import queue06
+import vertex06
+import timing06
 import layout03
 
 root = Path(__file__).resolve().parents[1]
@@ -110,6 +114,11 @@ for path in runtime.glob("*/*"):
         text = edit(text, "return (va >= kContiguousBase", "return (va >= kMirrorBase && va < kMirrorBase + kPhysicalSize) ||\n           (va >= kContiguousBase")
         text = edit(text, "g_user.Init(kUserLow, kUserHigh - kUserLow);", "g_user.Init(kUserLow, kUserHigh - kUserLow);\n    g_user.Remove(kMirrorBase, kPhysicalSize);")
     if sub == "xdk/d3d8.cpp":
+        sig = "void AddRef(X86Context& ctx, uint32_t res) {"
+        text = edit(text, sig, read(Path("tools/device_ref06.inc")) + "\n" + sig)
+        for name, add in [("AddRef", "true"), ("Release", "false")]:
+            call = "GUEST_CALL(D3D_Internal" + name + ", ctx, {res});"
+            text = edit(text, call, f"if (!TryDeviceRef<{add}>(ctx, res)) " + call)
         text = edit(text, "g_base + p + 12", "g_base + thps_va(p + 12)")
         text = edit(text, part(source, (12, 17)), "")
         text = edit(text, part(source, (541, 568)), "")
@@ -144,7 +153,12 @@ for path in runtime.glob("*/*"):
         text = edit(text, "(render, vertical blank, audio mixing) keep every core.", "(render, vertical blank, audio mixing) use their own policy.")
     text = faststate.runtime(sub, text, edit)
     text = producer03.runtime(sub, text, edit)
-    put("runtime/" + sub, submit05.runtime(sub, text, edit))
+    text = submit05.runtime(sub, text, edit)
+    text = queue06.runtime(sub, text, edit)
+    text = vertex06.runtime(sub, text, edit)
+    put("runtime/" + sub, timing06.runtime(sub, text, edit))
+
+put("runtime/gpu/cpu06.h", read(Path("tools/cpu06.h")))
 
 put("runtime/gpu/hud.h", read(Path("tools/hud.h")))
 put("switch/render_cache.h", read(Path("tools/render_cache.h")))
@@ -171,6 +185,7 @@ for path in [host / name for name in switch_files.split()] + list((host / "compa
         text = edit(text, "sig = Hash(p + uint64_t(total - kBytes)", "sig = TextureHash(p + uint64_t(total - kBytes)")
         text = edit(text, "Hash(&total, sizeof(total))", "TextureHash(&total, sizeof(total), 1469598103934665603ull)")
         text = edit(text, "Hash(&total, sizeof(total), 0x5A3D)", "TextureHash(&total, sizeof(total), 0x5A3D)")
+        text = texture06.common(text, edit)
     if path.name == "ui.cpp":
         text = text.split("    io.BackendFlags |=")[0] + "}\n}  // namespace ui\n"
     if path.name == "deko.cpp":
@@ -192,6 +207,8 @@ for path in [host / name for name in switch_files.split()] + list((host / "compa
         text = edit(text, "Tex& t = textures_[key];", "Tex& t = tx;")
         text = texture05.deko(text, edit)
         text = texture05.upload(text, edit)
+        text = timing06.deko(text, edit)
+        text = texture06.deko(text, edit)
     put("switch/" + path.relative_to(host).as_posix(), text)
 
 # Keep the regular 4-port libnx input route and vibration. No corner menu.
@@ -225,9 +242,10 @@ text += part(main, (654, 656), (659, 663))
 text += "\nvoid ExitGame(X86Context&, uint8_t*) { g_quit = true; }\n"
 text = edit(text, "fnr3-nx", "thps4-nx")
 text = edit(text, "bool g_core_layout = false;", "bool g_core_layout = true;")
+text = texture06.settings(text, edit)
 text = edit(text, '{"state_tracking", gpu::g_track_state}', '{"register_banks", true}')
 text = edit(text, "g_texture_check_frames = 8", "g_texture_check_frames = 1")
-text = edit(text, 'FNR3_NX_BUILD, FNR3_NX_STAMP', '"THPS4 NX 0.5", "Xbox 4928"')
+text = edit(text, 'FNR3_NX_BUILD, FNR3_NX_STAMP', '"THPS4 NX 0.6", "Xbox 4928"')
 text = edit(text, part(main, (164, 164)), '    gpu::g_track_state = false;  // The 4928 HLE writes state directly.\n')
 text = edit(text, 't["fps_cap"].value_or(s.fps_cap)', 'std::clamp<uint32_t>(t["fps_cap"].value_or(s.fps_cap), 1, 60)')
 text = edit(text, 't["render_percent"].value_or(s.render_percent)', 'std::clamp<uint32_t>(t["render_percent"].value_or(s.render_percent), 25, 100)')

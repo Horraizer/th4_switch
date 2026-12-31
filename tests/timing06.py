@@ -1,0 +1,49 @@
+"""Exercise the same sampling and budget arithmetic used in production."""
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+os.chdir(Path(__file__).resolve().parents[1])
+deko = Path("work/switch/deko.cpp").read_text("ascii")
+q = Path("work/runtime/gpu/render_thread.cpp").read_text("ascii")
+assert 'render_sampler_.Next(gpu::g_gpu_draw_times)' in deko
+assert 'if (gpu::g_gpu_draw_times && timed_draws_slot_ < 0' in deko
+assert 't = profile ? TickNs() : 0' in deko
+assert 'if (!profile) return;' in deko
+assert q.index('title_window_.Frame(') < q.index('Wait(last_present_') < q.index('title_start_ = StampNow()')
+assert q.index('const uint64_t state_ns = sample ?') < q.index('CopyVertices(s, c)') < q.index('title_window_.Sample(')
+src = r"""
+#include "gpu/cpu06.h"
+#include <cassert>
+#include <cstdio>
+int main() {
+    thps::DrawSampler s;
+    assert(!s.Take());
+    unsigned groups[16]{};
+    for (unsigned i=0; i<128000; ++i) {
+        if (s.Next()) ++groups[i%16];
+    }
+    for (auto n:groups) assert(n>=58 && n<=68);
+    auto n=s.Take();
+    assert(n>=998 && n<=1002 && !s.Take());
+    s.serial=0xffffffe0u;
+    for (int i=0;i<90;i++) assert(s.Next(true));
+    assert(s.Take()==90 && s.serial==58);
+    thps::TitleWindow w;
+    w.Sample(250,280);
+    w.Sample(155,154);
+    w.Frame(16666666);
+    w.Frame(16666667);
+    assert(w.frames==2 && w.late==1 && w.total==33333333 && w.peak==16666667);
+    assert(w.state==405 && w.geometry==30);
+    w={};
+    assert(!w.total && !w.peak && !w.late && !w.geometry && !w.frames && !w.state);
+    std::puts("PASS draw sampling, wrap, full mode, budget, window resets");
+}
+"""
+with tempfile.TemporaryDirectory(prefix="th4-timing-") as tmp:
+    exe = Path(tmp) / "time.exe"
+    subprocess.run(["g++", "-std=c++20", "-O2", "-Iwork/runtime", "-x", "c++", "-", "-o", exe],
+                   input=src.encode("ascii"), check=True)
+    subprocess.run([exe], check=True, timeout=15)

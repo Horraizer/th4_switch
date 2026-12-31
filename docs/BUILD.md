@@ -36,7 +36,7 @@ If you already have the source, open PowerShell at the repository root
 and run just the PATH command. Run all remaining commands from this root.
 
 To reproduce this release from a fresh clone, run
-`git switch --detach v0.5` before source preparation.
+`git switch --detach v0.6` before source preparation.
 
 ## Prepare the source
 
@@ -108,8 +108,8 @@ name and use it for both commands. The shortcut `tools/build.py --verify`
 always checks the default `out/sd/` folder.
 
 ```powershell
-py -3.12 -B tools/stage.py --name sd05
-py -3.12 -B tools/stage.py --check --name sd05
+py -3.12 -B tools/stage.py --name sd06
+py -3.12 -B tools/stage.py --check --name sd06
 ```
 
 ## Launch on Switch
@@ -139,24 +139,26 @@ place. After a new build, create a local ZIP containing the executable
 and the example settings. This path works without a shader cache.
 
 ```powershell
-py -3.12 -B tools/update.py update05
-py -3.12 -B tools/update.py update05 --check
+py -3.12 -B tools/update.py update06
+py -3.12 -B tools/update.py update06 --check
 ```
 
 If you built the optional [shader cache](DEVELOPMENT.md#check-shaders),
 use the following pair of commands instead.
 
 ```powershell
-py -3.12 -B tools/update.py update05 --cache logs/cache01/shadercache
-py -3.12 -B tools/update.py update05 --cache logs/cache01/shadercache --check
+py -3.12 -B tools/update.py update06 --cache logs/cache01/shadercache
+py -3.12 -B tools/update.py update06 --cache logs/cache01/shadercache --check
 ```
 
-Extract `out/update05.zip`
+Extract `out/update06.zip`
 at the SD root. Keep any additional shaders on the card. If you customized
 your settings, back up the file before extracting. To update only the
 executable, replace `switch/thps4-nx/THPS4.nro`. Existing settings take
 precedence. Check `aspect = "16:9"` and `core_layout = true` for the
-recommended 0.5 defaults, then restart the game.
+recommended 0.6 defaults, then restart the game. The 0.5 shader cache
+still works. Existing settings without a texture comparison entry
+automatically enable the new check.
 
 For a custom hbmenu icon, put your own square 256x256 JPEG at `out/icon.jpg`
 before running `tools/build.py`. Both NROs use that image. The optional
@@ -176,6 +178,7 @@ For a persistent setting, edit the staged
 | Setting | Effect |
 | --- | --- |
 | `core_layout = true` | Run game threads on core 1, rendering on 2 and services on 0. Set false for host scheduling of render and services. |
+| `texture_compare = true` | Compare complete 1 to 64 KiB texture snapshots before reusing a signature. Uses about 4.1 MiB. Set false to compare performance with the original hashes. |
 | `show_fps = false` | Start with the counter hidden. The shortcut still works. |
 | `gpu_draw_times = true` | Enable detailed timing for diagnostics. Add this line if absent. |
 

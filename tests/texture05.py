@@ -38,7 +38,8 @@ void ReadStagePalette(const State&,int,const TextureDesc&,StagePalette& p){
 uint32_t gpu::TotalSize(const TextureDesc& d){++sizes;return d.linear?d.pitch*d.height:d.width*d.height;}
 uint64_t gpu::DirtyEpochNow(){return epoch;}
 uint64_t gpu::DirtyEpoch(uint32_t){return epoch;}
-uint64_t MemSig(unsigned,unsigned n){++full;return value+n;}
+struct Checks { void* get(){return nullptr;} } texture_checks_;
+uint64_t TextureSig(void*,unsigned,unsigned n){++full;return value+n;}
 uint64_t MemSigSampled(unsigned,unsigned n){++samples;return value+n;}
 unsigned ShadowDepthKind(unsigned){return 1;}
 """ + part(h,"template <class View, class Fmt>", "template <class Module>") + """

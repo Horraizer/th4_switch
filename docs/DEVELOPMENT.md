@@ -27,6 +27,11 @@ Running preparation again regenerates the files in `work/`.
 | [texture05.py](../tools/texture05.py) | Texture sizes, palette handling and direct packed DXT uploads. |
 | [submit05.py](../tools/submit05.py) | Per-batch resource lifetime tracking. |
 | [occlusion05.inc](../tools/occlusion05.inc) | Sphere tests against five planes with the original early exits and hit counters. |
+| [device_ref06.inc](../tools/device_ref06.inc) | Common buffer references and fallback to the original code for parent surfaces and final release. |
+| [queue06.py](../tools/queue06.py) | Dirty register blocks and batch recycling under the queue lock. |
+| [vertex06.py](../tools/vertex06.py) | Packed vertex snapshots and clearing active streams after replay. |
+| [texture06.py](../tools/texture06.py) | Bounded texture comparisons and full hash fallback. |
+| [timing06.py](../tools/timing06.py) | Sampling game and render thread costs with [cpu06.h](../tools/cpu06.h). |
 | [gpu04.py](../tools/gpu04.py) | Fixed-function vertex selection and sampler reuse. |
 | [dynamic.py](../tools/dynamic.py) | Command invalidation and the separate [HUD viewport](../tools/hud.h). |
 | [presentation.inc](../tools/presentation.inc) | [Switch glyphs](../tools/switch_prompts.h), literal button names and host camera checks. |
@@ -88,6 +93,11 @@ py -3.12 -B tests/submit05.py
 py -3.12 -B tests/texture05.py
 py -3.12 -B tests/upload05.py
 py -3.12 -B tests/texture_samples.py
+py -3.12 -B tests/device_ref06.py
+py -3.12 -B tests/queue06.py
+py -3.12 -B tests/vertex06.py
+py -3.12 -B tests/texture06.py
+py -3.12 -B tests/timing06.py
 ```
 
 The Windows resource test injects allocation and thread startup failures and checks
@@ -159,6 +169,31 @@ disable sparks. Check the blood setting and try a head impact with a
 fall animation that emits blood. Both depend on the original game logic.
 The PC packet tests cover the mapped EndPush, including a split ribbon,
 buffer reuse and invalid ends. They cannot confirm final Switch pixels.
+
+### Compare busy scenes on Switch
+
+Use the same route, camera, stock clocks and warmed shaders. Save
+`logs/thps4.log` from each run. Check the startup version and thread
+placement, then compare frame pacing alongside draw counts.
+
+- `cpu: title between frame waits` reports elapsed time outside the final
+  frame wait, including recording, other waits and scheduling delays.
+  Each window covers 600 presents and omits the first missing interval.
+  The budget is one frame at 60 Hz. State and geometry costs are samples.
+- `cpu: screen acquire` separates screen and queue slot waits from sampled
+  render work. Screen timings use milliseconds per frame. Draw timings
+  use nanoseconds per sampled draw. The render window spans about ten
+  seconds and may cross the boundary of a title window.
+- `cpu: full signatures reused` shows how many eligible texture bytes
+  matched a snapshot. Set `texture_compare = false` and restart to
+  repeat the route with the original hash path. Snapshot allocation
+  failure also falls back to hashing.
+
+Both threads sample about one draw in 128. For a separate diagnostic run,
+`gpu_draw_times = true` times every draw on the render thread and adds
+overhead. The threads overlap, so adding their times would double-count
+part of the frame. The optional PC test `py -3.12 -B tests/vertex06.py --bench`
+compares capture and replay costs on the host CPU only.
 
 ### Check shaders
 
