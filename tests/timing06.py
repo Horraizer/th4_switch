@@ -1,6 +1,7 @@
 """Exercise the same sampling and budget arithmetic used in production."""
 import os
 from pathlib import Path
+import runpy
 import subprocess
 import tempfile
 
@@ -13,6 +14,19 @@ assert 't = profile ? TickNs() : 0' in deko
 assert 'if (!profile) return;' in deko
 assert q.index('title_window_.Frame(') < q.index('Wait(last_present_') < q.index('title_start_ = StampNow()')
 assert q.index('const uint64_t state_ns = sample ?') < q.index('CopyVertices(s, c)') < q.index('title_window_.Sample(')
+# Stage exactly the diagnostics emitted by the prepared runtime.
+verify_metrics = runpy.run_path("tools/stage.py")["verify_metrics"]
+prepared = (deko + q).encode("ascii")
+verify_metrics(prepared)
+for marker in (b"perf: sampled CPU phases", b"cpu: screen acquire",
+               b"cpu: title between frame waits", b"cpu: full signatures reused"):
+    try:
+        verify_metrics(prepared.replace(marker, b"perf: phase timing off"))
+    except SystemExit as e:
+        assert str(e) == "FAIL missing runtime marker " + marker.decode("ascii")
+    else:
+        raise AssertionError(marker)
+print("PASS staging markers and stale runtime rejection")
 src = r"""
 #include "gpu/cpu06.h"
 #include <cassert>

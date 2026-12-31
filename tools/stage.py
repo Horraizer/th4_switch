@@ -18,11 +18,17 @@ def sha(path):
     with path.open("rb") as f:
         return hashlib.file_digest(f, "sha256").hexdigest()
 
+def verify_metrics(data):
+    for marker in (b"perf: sampled CPU phases", b"cpu: screen acquire",
+                   b"cpu: title between frame waits", b"cpu: full signatures reused"):
+        check(marker in data, "missing runtime marker " + marker.decode("ascii"))
+
 def verify_nro(path):
     data = path.read_bytes()
     check(b"THPS4 NX 0.6" in data and b"Switch button font active" in data, "0.6 presentation")
     check(b"THPS4: shadow pass recorded" in data, "shadow path diagnostic")
-    check(b"phase timing off" in data and b"silent mixer clock" in data, "optimized switch runtime")
+    verify_metrics(data)
+    check(b"silent mixer clock" in data, "optimized switch runtime")
     check(b"verified headers:" not in data and b"verified batches:" not in data, "no host diagnostics")
     check(data[16:20] == b"NRO0", "NRO header")
     end = struct.unpack_from("<I", data, 24)[0]
