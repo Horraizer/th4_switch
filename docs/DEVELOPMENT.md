@@ -37,6 +37,10 @@ Running preparation again regenerates the files in `work/`.
 | [geometry07.py](../tools/geometry07.py) | Simultaneous index capture and unsigned range calculation. |
 | [queue07.py](../tools/queue07.py) | Short and full resource records and fixed-size state comparisons. |
 | [stack10.py](../tools/stack10.py) | Direct calls and register restores that can share a single guest stack address translation. |
+| [traverse11.py](../tools/traverse11.py) | Fast address translation for scene nodes and guest stack reads on the visibility path. |
+| [draw11.py](../tools/draw11.py) | Empty command walks, combiner restores and mapped pixel constants. |
+| [queue11.py](../tools/queue11.py) | Find changed register blocks during the first comparison. |
+| [gpu11.py](../tools/gpu11.py) | Render-thread draw constants, light resets and exact color reuse. |
 | [gpu10.py](../tools/gpu10.py) | Transform reuse and pixel shader selection across unrelated state updates. |
 | [gpu07.py](../tools/gpu07.py) | Direct texture format lookup and sampler reuse by mip count and clamp mode. |
 | [gpu04.py](../tools/gpu04.py) | Fixed-function vertex selection and sampler reuse. |
@@ -111,6 +115,11 @@ py -3.12 -B tests/geometry08.py --bench
 py -3.12 -B tests/uv09.py --bench
 py -3.12 -B tests/stack10.py --bench
 py -3.12 -B tests/gpu10.py
+py -3.12 -B tests/draw11.py
+py -3.12 -B tests/queue11.py
+py -3.12 -B tests/gpu11.py
+py -3.12 -B tests/traverse11.py
+py -3.12 -B tests/tour11.py
 py -3.12 -B tests/queue07.py
 py -3.12 -B tests/gpu07.py
 ```
@@ -269,6 +278,29 @@ A texture change can also leave the full pixel shader key unchanged.
 The GPU test checks every byte of the transform output and covers changed
 shader keys and missing modules. Use the San Francisco route above for
 the game test and compare runs at matching clock speeds on the console.
+
+### All nine levels in 0.11
+
+Run the game in the silent host harness. Use a new tag for each run.
+
+```powershell
+py -3.12 -B tests/run.py tour11 --all-levels --verify-state --verify-quads --verify-shadows
+py -3.12 -B tests/run.py images11 --all-levels --reference --verify-shadows
+```
+
+The pad script enters Free Skate and visits College, San Francisco,
+Alcatraz, Kona, Shipyard, London, Zoo, Carnival and Chicago in one process.
+Each stop requires complete scene, base, pedestrian and collision archive
+reads in order within each file. The test checks draw progress over the
+same interval after loading each level. The threaded run samples shader
+inputs on every draw. The reference run checks a nonempty capture per
+level. Shadow evidence is checked across the run as a whole.
+
+Keep the separate College and dense city routes. The tour does not cover
+all missions or camera angles. Host CPU timings from the snippet tests
+help isolate changes. Only measurements on a Switch can establish console
+frame times. For repeatable comparisons keep the route, clocks, aspect
+ratio and shader cache the same between builds.
 
 ### Check shaders
 

@@ -6,7 +6,7 @@ from pathlib import Path
 def runtime(name, text, edit):
     if name == "xdk/d3d8.cpp":
         # Simple state is also changed by ApplyPixelConstants in gpu/texture.cpp.
-        # Those four sites already call TouchSimple. The rest of State, including
+        # That path marks changed simple slots. The rest of State, including
         # inline guest deferred writes, retains the original comparison path.
         text = edit(text, "g_state = gpu::State{};", "g_state = gpu::State{};\n    gpu::TouchAllState();")
         text, count = re.subn(r"g_state\.simple\[([^]]+)\] = (\w+);", r"WriteSimple(\1, \2);", text)

@@ -1,7 +1,7 @@
 # ![Tony Hawk's Pro Skater 4 for Nintendo Switch](art/switch.svg)
 
 <p align="center">
-  <a href="https://github.com/Horraizer/th4_switch/releases/tag/v0.10"><strong>Release 0.10</strong></a> &middot;
+  <a href="https://github.com/Horraizer/th4_switch/releases/tag/v0.11"><strong>Release 0.11</strong></a> &middot;
   <a href="docs/BUILD.md"><strong>Build guide</strong></a> &middot;
   <a href="#controls"><strong>Controls</strong></a> &middot;
   <a href="docs/DEVELOPMENT.md"><strong>Tests</strong></a>
@@ -28,13 +28,13 @@ Choose `16:9` (default) or `4:3` in [settings](thps4-settings.toml).
 
 For an existing SD install, use the [small update](docs/BUILD.md#updating).
 The renderer reuses unchanged draw state and geometry and keeps the
-original view distance. Version 0.10 groups neighboring stack accesses
-in frequently called Xbox drawing routines. The renderer can now keep
-transform results and the selected pixel shader when a texture changes
-without affecting those results. For an existing 0.9 setup, replace
+original view distance. Version 0.11 speeds up the common object traversal
+and reduces CPU work in the renderer. The game thread skips empty
+command walks and compares shader registers in groups. The renderer
+reuses unchanged colors across material updates. With 0.10 installed, replace
 only `THPS4.nro`. Keep the settings and shader cache on your SD card.
 
-Version 0.7 speeds up the camera visibility and
+Earlier versions optimized the camera visibility and
 matrix calculations used in busy scenes. The game thread finds the
 vertex range while copying index data and spends less time comparing
 resource headers. The renderer reuses more samplers across draws.
@@ -46,8 +46,8 @@ on a PC and what still needs a Switch.
 | --- | --- |
 | Build | Windows builds the Switch program and verifies the SD folder. |
 | College | The PC replay checks input, draw order and projected shadows. |
-| Levels | The PC tour loaded nine levels. Full progression still needs playtesting. |
-| Switch | 0.7 ran on hardware at stock clocks. 0.10 still needs hardware measurements. |
+| Levels | The PC tour checks all nine Free Skate levels. Full progression still needs playtesting. |
+| Switch | 0.7 ran on hardware at stock clocks. 0.11 still needs hardware measurements. |
 | Network | Online play and System Link are outside this release. |
 
 ## Controls

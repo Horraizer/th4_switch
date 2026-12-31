@@ -13,11 +13,14 @@ p.add_argument("tag")
 p.add_argument("--reference", action="store_true")
 p.add_argument("--standard", action="store_true", help="Use the original 4:3 camera")
 p.add_argument("--quick", action="store_true")
+p.add_argument("--all-levels", action="store_true", help="Play a single continuous nine-level route")
 p.add_argument("--san-francisco", action="store_true", help="Take the city route on a fresh profile")
 p.add_argument("--verify-state", action="store_true", help="Verify threaded resources before every draw and clear")
 p.add_argument("--verify-quads", action="store_true", help="Compare full threaded quad and triangle input to the assembled results")
 p.add_argument("--verify-shadows", action="store_true", help="Check the projected shadow on the selected route")
 args = p.parse_args()
+if args.all_levels and (args.quick or args.san_francisco):
+    p.error("Use one route per run")
 if args.quick and args.san_francisco:
     p.error("The city route needs a full run")
 if args.verify_state:
@@ -38,7 +41,7 @@ if not re.fullmatch("[A-Za-z0-9_-]+", args.tag):
 folder = (Path("logs") / args.tag).resolve()
 folder.mkdir()
 level = "sf2" if args.san_francisco else "sch"
-script = Path("tests/san_francisco.txt" if args.san_francisco else "tests/college.txt").read_bytes()
+script = Path("tests/tour11.txt" if args.all_levels else "tests/san_francisco.txt" if args.san_francisco else "tests/college.txt").read_bytes()
 (folder / "pad.txt").write_bytes(script)
 env = dict(os.environ, CAP="0", REF=("240" if args.verify_shadows else "480") if args.reference else "0", SCRIPT=str(folder / "pad.txt"))
 if args.standard:
@@ -47,6 +50,14 @@ else:
     env.pop("THPS_STANDARD", None)
 runtime = 30 if args.quick else 180
 frames = 90 if args.quick else (3410 if args.san_francisco else 1960)
+samples = (2400, 2880, 3360) if args.san_francisco else (480, 960, 1440)
+if args.all_levels:
+    import tour11
+    runtime, frames, samples = 420, 9800, tour11.SAMPLES
+    if args.reference:
+        env["REF"] = "300"
+    else:
+        env["THPS_ALL_DRAWS"] = "1"
 env['THPS_FRAME_TARGET'] = str(frames)
 cmd = [str(Path("build/smoke/smoke.exe").resolve()), str(Path("work/input/Tony Hawk's Pro Skater 4").resolve()), str(runtime)]
 with (folder / "console.txt").open("wb") as out:
@@ -72,6 +83,10 @@ if not args.quick:
         rf"open d:\data\pre\{level}{suffix}.prx" not in text.lower() for suffix in ("col", "scn")
     ):
         sys.exit("Input or level evidence missing for " + level)
+    if args.all_levels:
+        pre = Path(cmd[1]) / "data/pre"
+        for name, draws in tour11.check(text, lambda f: (pre / f).stat().st_size).items():
+            print(name, draws, "draws in 420 frames")
     if args.san_francisco:
         rows = [(int(a), int(b), int(c)) for a, b, c in
                 re.findall(r"renderer: frame (\d+), (\d+) draws, (\d+) empty frames", text)
@@ -84,7 +99,7 @@ if not args.quick:
             sys.exit("San Francisco route missed the dense scene")
         print("San Francisco passed, highest draws in 60 frames", max(spans))
     if args.reference:
-        for frame in ((2400,2880,3360) if args.san_francisco else (480,960,1440)):
+        for frame in samples:
             path = folder / "cap" / ("ref_%05d.tga" % frame)
             if not path.is_file() or len(set(path.read_bytes()[18:])) < 32:
                 sys.exit("Missing or empty sample " + str(frame))
