@@ -24,6 +24,9 @@ Running preparation again regenerates the files in `work/`.
 | [gpu03.py](../tools/gpu03.py) | Pipeline state reuse across texture, viewport and constant updates. |
 | [geometry04.py](../tools/geometry04.py) | Single-stream FVF capture and the 24-byte triangle strip layout. |
 | [point04.inc](../tools/point04.inc) | Native point transforms, original calculation order and exceptional cases. |
+| [texture05.py](../tools/texture05.py) | Texture sizes, palette handling and direct packed DXT uploads. |
+| [submit05.py](../tools/submit05.py) | Per-batch resource lifetime tracking. |
+| [occlusion05.inc](../tools/occlusion05.inc) | Sphere tests against five planes with the original early exits and hit counters. |
 | [gpu04.py](../tools/gpu04.py) | Fixed-function vertex selection and sampler reuse. |
 | [dynamic.py](../tools/dynamic.py) | Command invalidation and the separate [HUD viewport](../tools/hud.h). |
 | [presentation.inc](../tools/presentation.inc) | [Switch glyphs](../tools/switch_prompts.h), literal button names and host camera checks. |
@@ -80,6 +83,10 @@ py -3.12 -B tests/layout03.py
 py -3.12 -B tests/streams04.py
 py -3.12 -B tests/gpu04.py
 py -3.12 -B tests/point04.py
+py -3.12 -B tests/occlusion05.py
+py -3.12 -B tests/submit05.py
+py -3.12 -B tests/texture05.py
+py -3.12 -B tests/upload05.py
 py -3.12 -B tests/texture_samples.py
 ```
 
@@ -124,9 +131,19 @@ hardware image quality or sound quality.
 
 The point test compiles the original translated routine from your private
 `work/generated/` directory and compares both its memory writes and CPU
-state with the native implementation. The stream test compares compact
+state with the native implementation. The visibility test compares the
+original and fast plane loops at two optimization levels, including exact
+boundary hits, exceptional values, the guest stack and per-object counters.
+The stream test compares compact
 messages with a full sender, including transitions to multiple streams.
 Its timings are local microbenchmarks. They cannot predict a Switch frame rate.
+
+The submission test checks last-use records across collisions and new
+batches. The texture tests use the prepared deko3d functions with host
+stand-ins for the GPU and upload ring. They check dirty writes, palette
+changes and layout transitions. The upload test compares compressed
+bytes with the original decoder and forces a ring stall to exercise
+the snapshot fallback.
 
 ### Check the Switch build
 

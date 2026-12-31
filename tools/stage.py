@@ -20,7 +20,7 @@ def sha(path):
 
 def verify_nro(path):
     data = path.read_bytes()
-    check(b"THPS4 NX 0.4" in data and b"Switch button font active" in data, "0.4 presentation")
+    check(b"THPS4 NX 0.5" in data and b"Switch button font active" in data, "0.5 presentation")
     check(b"THPS4: shadow pass recorded" in data, "shadow path diagnostic")
     check(b"phase timing off" in data and b"silent mixer clock" in data, "optimized switch runtime")
     check(b"verified headers:" not in data and b"verified batches:" not in data, "no host diagnostics")
@@ -36,7 +36,7 @@ def verify_nro(path):
     offset, size = struct.unpack_from("<QQ", data, end + 24)
     nacp = data[end+offset:end+offset+size]
     check(len(nacp) == size == 0x4000 and nacp == Path("build/nx/thps4.nacp").read_bytes(), "NACP record")
-    check(nacp.startswith(b"Tony Hawk's Pro Skater 4\0") and nacp[0x3060:].startswith(b"0.4\0"), "NACP identity")
+    check(nacp.startswith(b"Tony Hawk's Pro Skater 4\0") and nacp[0x3060:].startswith(b"0.5\0"), "NACP identity")
     elf = Path("build/nx/thps4.elf")
     with elf.open("rb") as f:
         header = f.read(20)

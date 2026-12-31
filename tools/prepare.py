@@ -18,6 +18,8 @@ import geometry04
 import producer03
 import gpu03
 import gpu04
+import texture05
+import submit05
 import layout03
 
 root = Path(__file__).resolve().parents[1]
@@ -141,7 +143,8 @@ for path in runtime.glob("*/*"):
                     "if (!guest && fnr3_place_thread) fnr3_place_thread(2);")
         text = edit(text, "(render, vertical blank, audio mixing) keep every core.", "(render, vertical blank, audio mixing) use their own policy.")
     text = faststate.runtime(sub, text, edit)
-    put("runtime/" + sub, producer03.runtime(sub, text, edit))
+    text = producer03.runtime(sub, text, edit)
+    put("runtime/" + sub, submit05.runtime(sub, text, edit))
 
 put("runtime/gpu/hud.h", read(Path("tools/hud.h")))
 put("switch/render_cache.h", read(Path("tools/render_cache.h")))
@@ -187,6 +190,8 @@ for path in [host / name for name in switch_files.split()] + list((host / "compa
         # Failure erases tx and returns immediately. Successful creation
         # initializes it in place, so avoid a second map lookup.
         text = edit(text, "Tex& t = textures_[key];", "Tex& t = tx;")
+        text = texture05.deko(text, edit)
+        text = texture05.upload(text, edit)
     put("switch/" + path.relative_to(host).as_posix(), text)
 
 # Keep the regular 4-port libnx input route and vibration. No corner menu.
@@ -222,7 +227,7 @@ text = edit(text, "fnr3-nx", "thps4-nx")
 text = edit(text, "bool g_core_layout = false;", "bool g_core_layout = true;")
 text = edit(text, '{"state_tracking", gpu::g_track_state}', '{"register_banks", true}')
 text = edit(text, "g_texture_check_frames = 8", "g_texture_check_frames = 1")
-text = edit(text, 'FNR3_NX_BUILD, FNR3_NX_STAMP', '"THPS4 NX 0.4", "Xbox 4928"')
+text = edit(text, 'FNR3_NX_BUILD, FNR3_NX_STAMP', '"THPS4 NX 0.5", "Xbox 4928"')
 text = edit(text, part(main, (164, 164)), '    gpu::g_track_state = false;  // The 4928 HLE writes state directly.\n')
 text = edit(text, 't["fps_cap"].value_or(s.fps_cap)', 'std::clamp<uint32_t>(t["fps_cap"].value_or(s.fps_cap), 1, 60)')
 text = edit(text, 't["render_percent"].value_or(s.render_percent)', 'std::clamp<uint32_t>(t["render_percent"].value_or(s.render_percent), 25, 100)')
@@ -262,6 +267,22 @@ put("src/hooks.cpp", resources.hooks(hooks, edit) + read(Path("tools/presentatio
 unit = "generated/x86_recomp.9.cpp"
 if (work / unit).is_file():
     put(unit, resources.guarded_insert(read(work / unit)))
+unit = "generated/x86_recomp.16.cpp"
+if (work / unit).is_file():
+    full = read(work / unit)
+    begin = full.index("X86_FUNC(__imp__sub_0003A350)")
+    finish = full.index("X86_WEAK_FUNC(sub_0003A350,", begin)
+    text = full[begin:finish]
+    start = "loc_0003A3A4:"
+    end = "\t// 0003A3DF mov edi,"
+    if text.count(start) != 1 or text.count(end) != 1:
+        raise ValueError("Unexpected visibility test in " + unit)
+    include = '#include "occlusion05.inc"\n'
+    if include not in text:
+        text = edit(text, start, include + start)
+        text = edit(text, end, "thps_occ_hit:\n" + end)
+    put(unit, full[:begin] + text + full[finish:])
+    put("generated/occlusion05.inc", read(Path("tools/occlusion05.inc")))
 put("src/game_info.cpp", """#include "app/app.h"
 
 #ifdef __SWITCH__
