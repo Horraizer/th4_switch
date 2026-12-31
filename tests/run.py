@@ -20,7 +20,14 @@ p.add_argument("--san-francisco", action="store_true", help="Take the city route
 p.add_argument("--verify-state", action="store_true", help="Verify threaded resources before every draw and clear")
 p.add_argument("--verify-quads", action="store_true", help="Compare full threaded quad and triangle input to the assembled results")
 p.add_argument("--verify-shadows", action="store_true", help="Check the projected shadow on the selected route")
+p.add_argument("--revert-tour", action="store_true", help="Trigger Switch/Revert while moving through all parks")
 args = p.parse_args()
+if args.revert_tour:
+    if args.sweep or args.extended or args.reference:
+        p.error("Use --revert-tour on its own with the threaded backend")
+    args.extended = True
+    os.environ["THPS_VERIFY_REVERT"] = "1"
+    os.environ.pop("THPS_REFERENCE_REVERT", None)
 if args.sweep:
     if args.extended:
         p.error("Choose either --sweep or --extended")
@@ -52,7 +59,10 @@ folder = (Path("logs") / args.tag).resolve()
 folder.mkdir()
 level = "sf2" if args.san_francisco else "sch"
 script = Path("tests/tour11.txt" if args.all_levels else "tests/san_francisco.txt" if args.san_francisco else "tests/college.txt").read_bytes()
-if args.sweep:
+if args.revert_tour:
+    import tour16
+    script = tour16.script()
+elif args.sweep:
     import late13
     script = late13.script()
 elif args.extended:
@@ -174,4 +184,6 @@ if args.verify_shadows:
         if "threaded shadow pair map=256x256 compare=206 units=-4.0 slopes=-3.0/-4.5" not in text:
             sys.exit("No paired shadow map and receiver in the render queue")
         print("Threaded shadow pair OK")
+if args.revert_tour:
+    tour16.check(text)
 print("PASS", match.group(0), "mixer underrun reports", text.count("ran dry"))

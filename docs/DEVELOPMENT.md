@@ -340,7 +340,7 @@ tables. The GPU and queue tests compare state changes, delta packets and
 cache invalidation. Benchmark timings printed by these host checks only
 describe the local compiler and machine.
 
-### Checking a stance change in 0.15
+### Checking a stance change in 0.16
 
 ```powershell
 py -3.12 -B tests/idle15.py
@@ -349,15 +349,26 @@ py -3.12 -B tests/queue15.py
 py -3.12 -B tests/gpu15.py
 py -3.12 -B tests/emit15.py
 py -3.12 -B tests/logic15.py
-py -3.12 -B tests/revert15.py stance15
+py -3.12 -B tests/scratch16.py
+py -3.12 -B tests/revert15.py stance16
+py -3.12 -B tests/revert15.py city16 --san-francisco
+py -3.12 -B tests/run.py tour16 --revert-tour --verify-state --verify-quads --verify-shadows
 ```
 
 Run these after preparing the game and building the host test program.
-Use a new run name for each stance check. The last command loads College
-twice and compares a straight line to the same script with one right
-trigger press. It checks for a burst of redundant idle requests and
-verifies that the worker still waits after actual work. The host replay
-uses a headless backend, so it cannot measure a physical GPU stall.
+Use a new run name for each check. Each paired route runs three ways.
+A straight coast is the control. A right trigger press exercises projection
+with the new guard, then repeats with the original waits forced on the host.
+The final route presses the trigger several times per park and checks
+for actual projection activity in each. The headless backend can count
+synchronization requests but cannot time the console GPU.
+
+The guard verifies the guest call chain and the format-only descriptor.
+The render thread requires an unfenced initial state and clear immediately
+after a present. Draws, copies and every other queue prefix keep the wait.
+The constructor, destructor and projection functions are checked at source
+preparation. The scratch test compares mapped fills against REP STOSD,
+including reversed, unaligned and bank-crossing destinations.
 
 - `idle15.py` checks the first wait, every command type, fences and
   intervening submissions. `queue15.py` exercises the worker under

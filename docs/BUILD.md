@@ -36,7 +36,7 @@ If you already have the source, open PowerShell at the repository root
 and run just the PATH command. Run all remaining commands from this root.
 
 To reproduce this release from a fresh clone, run
-`git switch --detach v0.15` before source preparation.
+`git switch --detach v0.16` before source preparation.
 
 ## Prepare the source
 
@@ -156,7 +156,7 @@ at the SD root. Keep any additional shaders on the card. If you customized
 your settings, back up the file before extracting. To update only the
 executable, replace `switch/thps4-nx/THPS4.nro`. Existing settings take
 precedence. Check `aspect = "16:9"` and `core_layout = true` for the
-recommended 0.15 defaults, then restart the game. The 0.5 through 0.14 shader caches
+recommended 0.16 defaults, then restart the game. The 0.5 through 0.15 shader caches
 still work. Existing settings without a texture comparison entry
 automatically enable the new check. The static geometry cache also defaults
 to on with older files. To compare a route without it, set
@@ -175,7 +175,13 @@ a loader with next-load support and does not install a HOME Menu tile.
 
 For a stance check, ride straight on flat ground in College or San
 Francisco, tap ZR, then let the skater coast. Repeat the same line without
-pressing ZR. In the log, look for `cpu: GPU idle waits` and `empty repeats`.
+pressing ZR. Confirm the log starts with the current build. The line
+`cpu: projection scratch` reports frames with scratch retirements, eligible
+requests, the busiest frame's count and any requests kept for safety.
+These are request counts. Several could already share one wait in 0.15.
+Use the frame graph to check the time impact on the console.
+
+For full waits, look for `cpu: GPU idle waits` and `empty repeats`.
 The latter counts requests served by an earlier completed wait, with no
 new commands or exposed fence in between. The report covers multiple
 frames, including loading or menus if present in that interval.
