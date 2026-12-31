@@ -36,6 +36,8 @@ Running preparation again regenerates the files in `work/`.
 | [matrix07.inc](../tools/matrix07.inc) | Matrix row products with the same pairwise addition order and x87 state. |
 | [geometry07.py](../tools/geometry07.py) | Simultaneous index capture and unsigned range calculation. |
 | [queue07.py](../tools/queue07.py) | Short and full resource records and fixed-size state comparisons. |
+| [stack10.py](../tools/stack10.py) | Direct calls and register restores that can share a single guest stack address translation. |
+| [gpu10.py](../tools/gpu10.py) | Transform reuse and pixel shader selection across unrelated state updates. |
 | [gpu07.py](../tools/gpu07.py) | Direct texture format lookup and sampler reuse by mip count and clamp mode. |
 | [gpu04.py](../tools/gpu04.py) | Fixed-function vertex selection and sampler reuse. |
 | [dynamic.py](../tools/dynamic.py) | Command invalidation and the separate [HUD viewport](../tools/hud.h). |
@@ -107,6 +109,8 @@ py -3.12 -B tests/math07.py
 py -3.12 -B tests/geometry07.py
 py -3.12 -B tests/geometry08.py --bench
 py -3.12 -B tests/uv09.py --bench
+py -3.12 -B tests/stack10.py --bench
+py -3.12 -B tests/gpu10.py
 py -3.12 -B tests/queue07.py
 py -3.12 -B tests/gpu07.py
 ```
@@ -249,6 +253,22 @@ immutable mesh on the host. A new geometry generation, offset or vertex
 count makes the renderer check the data again. Texture transforms and
 generated coordinates are checked on every draw. Use the same camera
 route and clocks to measure the effect on a console.
+
+### Draw processing in 0.10
+
+The stack test runs each selected sequence twice using the original and
+grouped code from your own generated files. It checks the call destination,
+registers, return address and memory on both sides of guest address window
+boundaries. The benchmark covers only the stack work. A direct call still
+enters the same function.
+
+The renderer checks all input matrices, the viewport and the target dimensions
+before reusing transformed values. This CPU cache contains no GPU addresses.
+Switching upload slots still follows the normal constant buffer path.
+A texture change can also leave the full pixel shader key unchanged.
+The GPU test checks every byte of the transform output and covers changed
+shader keys and missing modules. Use the San Francisco route above for
+the game test and compare runs at matching clock speeds on the console.
 
 ### Check shaders
 

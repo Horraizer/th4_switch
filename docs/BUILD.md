@@ -36,7 +36,7 @@ If you already have the source, open PowerShell at the repository root
 and run just the PATH command. Run all remaining commands from this root.
 
 To reproduce this release from a fresh clone, run
-`git switch --detach v0.9` before source preparation.
+`git switch --detach v0.10` before source preparation.
 
 ## Prepare the source
 
@@ -108,8 +108,8 @@ name and use it for both commands. The shortcut `tools/build.py --verify`
 always checks the default `out/sd/` folder.
 
 ```powershell
-py -3.12 -B tools/stage.py --name sd09
-py -3.12 -B tools/stage.py --check --name sd09
+py -3.12 -B tools/stage.py --name sd10
+py -3.12 -B tools/stage.py --check --name sd10
 ```
 
 ## Launch on Switch
@@ -139,24 +139,24 @@ place. After a new build, create a local ZIP containing the executable
 and the example settings. This path works without a shader cache.
 
 ```powershell
-py -3.12 -B tools/update.py update09
-py -3.12 -B tools/update.py update09 --check
+py -3.12 -B tools/update.py update10
+py -3.12 -B tools/update.py update10 --check
 ```
 
 If you built the optional [shader cache](DEVELOPMENT.md#check-shaders),
 use the following pair of commands instead.
 
 ```powershell
-py -3.12 -B tools/update.py update09 --cache logs/cache01/shadercache
-py -3.12 -B tools/update.py update09 --cache logs/cache01/shadercache --check
+py -3.12 -B tools/update.py update10 --cache logs/cache01/shadercache
+py -3.12 -B tools/update.py update10 --cache logs/cache01/shadercache --check
 ```
 
-Extract `out/update09.zip`
+Extract `out/update10.zip`
 at the SD root. Keep any additional shaders on the card. If you customized
 your settings, back up the file before extracting. To update only the
 executable, replace `switch/thps4-nx/THPS4.nro`. Existing settings take
 precedence. Check `aspect = "16:9"` and `core_layout = true` for the
-recommended 0.9 defaults, then restart the game. The 0.5 through 0.8 shader caches
+recommended 0.10 defaults, then restart the game. The 0.5 through 0.9 shader caches
 still work. Existing settings without a texture comparison entry
 automatically enable the new check. The static geometry cache also defaults
 to on with older files. To compare a route without it, set

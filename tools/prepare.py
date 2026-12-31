@@ -25,6 +25,8 @@ import queue06
 import vertex06
 import timing06
 import gpu07
+import gpu10
+import stack10
 import queue07
 import geometry07
 import geometry08
@@ -220,6 +222,7 @@ for path in [host / name for name in switch_files.split()] + list((host / "compa
         text = timing06.deko(text, edit)
         text = texture06.deko(text, edit)
         text = gpu07.deko(text, edit)
+        text = gpu10.deko(text, edit)
     text = geometry08.switch(path.name, text, edit)
     if path.name == "deko.cpp":
         text = edit(text, '#include "gfx_common.h"', '#include "gfx_common.h"\n' + read(Path("tools/uv09.inc")))
@@ -266,7 +269,7 @@ text = texture06.settings(text, edit)
 text = geometry08.settings(text, edit)
 text = edit(text, '{"state_tracking", gpu::g_track_state}', '{"register_banks", true}')
 text = edit(text, "g_texture_check_frames = 8", "g_texture_check_frames = 1")
-text = edit(text, 'FNR3_NX_BUILD, FNR3_NX_STAMP', '"THPS4 NX 0.9", "Xbox 4928"')
+text = edit(text, 'FNR3_NX_BUILD, FNR3_NX_STAMP', '"THPS4 NX 0.10", "Xbox 4928"')
 text = edit(text, part(main, (164, 164)), '    gpu::g_track_state = false;  // The 4928 HLE writes state directly.\n')
 text = edit(text, 't["fps_cap"].value_or(s.fps_cap)', 'std::clamp<uint32_t>(t["fps_cap"].value_or(s.fps_cap), 1, 60)')
 text = edit(text, 't["render_percent"].value_or(s.render_percent)', 'std::clamp<uint32_t>(t["render_percent"].value_or(s.render_percent), 25, 100)')
@@ -306,6 +309,11 @@ put("src/hooks.cpp", resources.hooks(hooks, edit) + read(Path("tools/presentatio
 unit = "generated/x86_recomp.9.cpp"
 if (work / unit).is_file():
     put(unit, resources.guarded_insert(read(work / unit)))
+for number in stack10.SITES:
+    unit = f"generated/x86_recomp.{number}.cpp"
+    if (work / unit).is_file():
+        put(unit, stack10.overlay(number, read(work / unit)))
+        put("generated/stack10.h", read(Path("tools/stack10.h")))
 unit = "generated/x86_recomp.16.cpp"
 if (work / unit).is_file():
     full = read(work / unit)

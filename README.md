@@ -1,7 +1,7 @@
 # ![Tony Hawk's Pro Skater 4 for Nintendo Switch](art/switch.svg)
 
 <p align="center">
-  <a href="https://github.com/Horraizer/th4_switch/releases/tag/v0.9"><strong>Release 0.9</strong></a> &middot;
+  <a href="https://github.com/Horraizer/th4_switch/releases/tag/v0.10"><strong>Release 0.10</strong></a> &middot;
   <a href="docs/BUILD.md"><strong>Build guide</strong></a> &middot;
   <a href="#controls"><strong>Controls</strong></a> &middot;
   <a href="docs/DEVELOPMENT.md"><strong>Tests</strong></a>
@@ -28,11 +28,11 @@ Choose `16:9` (default) or `4:3` in [settings](thps4-settings.toml).
 
 For an existing SD install, use the [small update](docs/BUILD.md#updating).
 The renderer reuses unchanged draw state and geometry and keeps the
-original view distance. Version 0.9 reduces CPU work in busy areas such
-as San Francisco. The renderer uses precomputed register masks and reuses
-texture coordinate checks on immutable vertex data. Visibility checks
-keep the original planes and object tests. Animated geometry still updates
-when the game changes it.
+original view distance. Version 0.10 groups neighboring stack accesses
+in frequently called Xbox drawing routines. The renderer can now keep
+transform results and the selected pixel shader when a texture changes
+without affecting those results. For an existing 0.9 setup, replace
+only `THPS4.nro`. Keep the settings and shader cache on your SD card.
 
 Version 0.7 speeds up the camera visibility and
 matrix calculations used in busy scenes. The game thread finds the
@@ -47,7 +47,7 @@ on a PC and what still needs a Switch.
 | Build | Windows builds the Switch program and verifies the SD folder. |
 | College | The PC replay checks input, draw order and projected shadows. |
 | Levels | The PC tour loaded nine levels. Full progression still needs playtesting. |
-| Switch | 0.7 ran on hardware at stock clocks. 0.9 still needs hardware measurements. |
+| Switch | 0.7 ran on hardware at stock clocks. 0.10 still needs hardware measurements. |
 | Network | Online play and System Link are outside this release. |
 
 ## Controls
