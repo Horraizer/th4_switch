@@ -340,6 +340,37 @@ tables. The GPU and queue tests compare state changes, delta packets and
 cache invalidation. Benchmark timings printed by these host checks only
 describe the local compiler and machine.
 
+### Checking the 0.17 draw path
+
+Run these in the prepared tree after building the host tests.
+
+```powershell
+py -3.12 -B tests/pair17.py
+py -3.12 -B tests/scene17.py
+py -3.12 -B tests/traverse11.py
+py -3.12 -B tests/queue17.py
+py -3.12 -B tests/gpu17.py
+py -3.12 -B tests/run.py tour17 --revert-tour --verify-state --verify-quads --verify-shadows
+py -3.12 -B tests/run.py sweep17 --sweep --verify-state --verify-quads --verify-shadows
+```
+
+The pair probe compares the two original XDK entries with the combined
+call, including changes made during command processing. The scene tests
+exercise the actual thread stack range and both Xbox memory aliases.
+Queue tests compare packet bytes and replayed state. The texture test
+includes positive hits, collisions, removals and a full target reset.
+
+On the PC, inspect the verified route logs for `inline17:`. Each line
+reports a complete textured triangle list that bypassed the temporary
+vertex ring. Its bytes still travel with the draw command. The queue
+checker compares them at input assembly. This diagnostic is excluded
+from the Switch build.
+
+Compare identical camera lines on a stock Switch with L3 + R3 pressed
+twice, especially turns among trees, repeated ZR presses and late parks.
+Look for frame spikes, missing textures, trails and projected shadows.
+Host microbenchmarks isolate CPU paths. They cannot measure console FPS.
+
 ### Checking a stance change in 0.16
 
 ```powershell

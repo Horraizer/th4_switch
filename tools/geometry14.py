@@ -1,5 +1,6 @@
 """Share the frame translations in the material state dispatcher."""
 from hashlib import sha256
+import scene17
 import re
 
 NAME = "__imp__sub_0003B640"
@@ -20,6 +21,9 @@ FRAME = """    const uint32_t low14 = ctx.esp - 8u;
         value14 = thps_va(value14);
     }
 """
+
+
+FRAME = scene17.overlay(FRAME, 1)
 
 
 def original(text):
@@ -74,6 +78,7 @@ def fast(old):
 
 
 def overlay(text, edit):
+    text = scene17.overlay(text)
     raw = original(text)
     old = body(raw)
     if sha256(old.encode("ascii")).hexdigest() != PIN:

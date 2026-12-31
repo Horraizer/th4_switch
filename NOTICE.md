@@ -1,6 +1,6 @@
 # Source provenance
 
-Switch adaptation for version 0.16, modified on 2026-12-31.
+Switch adaptation for version 0.17, modified on 2026-12-31.
 
 The repository contains build rules, source transformations, additional
 implementation code and tests. Running the preparation step uses the

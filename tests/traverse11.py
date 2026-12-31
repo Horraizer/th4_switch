@@ -103,7 +103,7 @@ int main(){
     unsigned cases=0;
     for(auto* p:{a,b})for(auto addr:{0x08010000u,0xf0010000u,0x80010000u,0x07fff000u,0x80000000u,0x08000000u})
         assert(VirtualAlloc(p+addr,4096,MEM_COMMIT,PAGE_READWRITE));
-    for(uint32_t edge:{0x100000u,0x80000000u,0x08000000u,0x0c000000u,0xf0000000u,0xf4000000u,0u}){
+    for(uint32_t edge:{0x100000u,0xd0100000u,0xd8000000u,0x80000000u,0x08000000u,0x0c000000u,0xf0000000u,0xf4000000u,0u}){
         uint32_t l=thps_va(edge-4096),h=thps_va(edge);
         for(auto* p:{a,b})for(auto at:{l,h})assert(VirtualAlloc(p+at,4096,MEM_COMMIT,PAGE_READWRITE));
         for(unsigned i=0;i<128;++i){
@@ -150,10 +150,10 @@ int main(){
         for(int r=0;r<7;++r)for(int j=0;j<2;++j){
             int k=(j+r)&1;
             X86Context c{};c.fcw=895;
-            args(a,0x100000,mode,0);
+            args(a,0xd0100000,mode,0);
             X86Func* fn=k?after11:before11;
             auto start=std::chrono::steady_clock::now();
-            for(int i=0;i<reps;++i){c.esp=0x100000;fn(c,a);}
+            for(int i=0;i<reps;++i){c.esp=0xd0100000;fn(c,a);}
             t[k][r]=std::chrono::duration<double,std::nano>(
                 std::chrono::steady_clock::now()-start).count()/(N*reps*((mode&3)==3?2:1));
         }

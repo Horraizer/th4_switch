@@ -1,0 +1,26 @@
+"""Specialize common state record sizes without changing the wire format."""
+OLD = "        std::memcpy(cur_->bytes.data() + at + 8, value, n);"
+NEW = """        // Full register pieces, binding groups, strides and short tails.
+        auto* dst = cur_->bytes.data() + at + 8;
+        if (n == 64) std::memcpy(dst, value, 64);
+        else if (n == 16) std::memcpy(dst, value, 16);
+        else if (n == 4) std::memcpy(dst, value, 4);
+        else if (n == 24) std::memcpy(dst, value, 24);
+        else std::memcpy(dst, value, n);"""
+COPY = "                        std::memcpy(s + head[0], p + 8, head[1]);"
+FAST = """                        if (head[1] == 64) std::memcpy(s + lo, p + 8, 64);
+                        else if (head[1] == 16) std::memcpy(s + lo, p + 8, 16);
+                        else if (head[1] == 4) std::memcpy(s + lo, p + 8, 4);
+                        else if (head[1] == 24) std::memcpy(s + lo, p + 8, 24);
+                        else std::memcpy(s + lo, p + 8, head[1]);"""
+
+
+def runtime(path, text, edit):
+    if path != "gpu/render_thread.cpp":
+        return text
+    counts = tuple(text.count(k) for k in (OLD, COPY, NEW, FAST))
+    if counts == (0, 0, 1, 1):
+        return text
+    if counts != (1, 1, 0, 0):
+        raise ValueError("Recheck queue state copies")
+    return edit(edit(text, OLD, NEW), COPY, FAST)

@@ -1,7 +1,7 @@
 # ![Tony Hawk's Pro Skater 4 for Nintendo Switch](art/switch.svg)
 
 <p align="center">
-  <a href="https://github.com/Horraizer/th4_switch/releases/tag/v0.16"><strong>Release 0.16</strong></a> &middot;
+  <a href="https://github.com/Horraizer/th4_switch/releases/tag/v0.17"><strong>Release 0.17</strong></a> &middot;
   <a href="docs/BUILD.md"><strong>Build guide</strong></a> &middot;
   <a href="#controls"><strong>Controls</strong></a> &middot;
   <a href="docs/DEVELOPMENT.md"><strong>Tests</strong></a>
@@ -28,13 +28,14 @@ Choose `16:9` (default) or `4:3` in [settings](thps4-settings.toml).
 
 For an existing SD install, use the [small update](docs/BUILD.md#updating).
 The renderer reuses unchanged draw state and geometry and keeps the
-original view distance. Version 0.16 targets the hitch when pressing ZR while moving.
-It recognizes temporary CPU geometry used to project a trail onto the
-ground. When that work owns no GPU resources and the new frame has only
-queued its initial clear, the title can keep running. The projected
-triangles, shadows and draw distance stay in place.
+original view distance. Version 0.17 reduces repeated work while drawing
+meshes, binding materials and transferring state to the render thread.
+The device lock now covers a consecutive stream bind and indexed draw in
+one step. Complete textured triangle lists, including projected trails,
+can go straight into the render queue. The projection and shadow passes
+stay enabled.
 
-With 0.15 installed, replace only `THPS4.nro`. Keep your settings and
+With 0.16 installed, replace only `THPS4.nro`. Keep your settings and
 shader cache. Press L3 + R3 twice from startup, releasing both sticks
 between presses, to see the frame graph.
 
@@ -51,7 +52,7 @@ on a PC and what still needs a Switch.
 | Build | Windows builds the Switch program and verifies the SD folder. |
 | College | The PC replay checks input, draw order and projected shadows. |
 | Levels | The PC tour checks all nine Free Skate levels. Full progression still needs playtesting. |
-| Switch | The 0.16 changes need a stock-clock test on hardware. |
+| Switch | The 0.17 changes need a stock-clock test on hardware. |
 | Network | Online play and System Link are outside this release. |
 
 ## Controls

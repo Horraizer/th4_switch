@@ -1,5 +1,6 @@
 """Guard direct stack and node accesses at the four sphere gates in unit 17."""
 from hashlib import sha256
+import scene17
 
 ENTRY = "X86_FUNC(__imp__sub_0003CF20)"
 END = "X86_WEAK_FUNC(sub_0003CF20,"
@@ -22,6 +23,7 @@ def original(text):
 
 
 def overlay(text, edit):
+    text = scene17.overlay(text)
     raw = original(text)
     if raw.count(ENTRY) != 1 or raw.count(END) != 1:
         raise ValueError("Unexpected traversal entry")
@@ -39,8 +41,8 @@ def overlay(text, edit):
         plain = block.replace("X86_MEM8(ea)", "base[ea]").replace(
             "X86_MEM32(ea)", "(*reinterpret_cast<x86_u32u*>(base + ea))")
         plain = plain.replace("X86_PUSH32(", "push11(")
-        # Each start masked to 31 bits is <= their masked OR. The only
-        # accepted windows (0..128 MiB at 0 or 0x80000000) map directly.
+        # Each masked start is <= the masked OR. The
+        # accepted windows avoid both mirrors, including for D-stack frames.
         # The stack touches 64 bytes from ESP-12, the node at most 116.
         # The guard expires at the first call. Keep every guest load.
         guard = """    if ((((ctx.esp - 12u) | ctx.esi) & 0x7fffffffu) <= 0x07ffff8cu) [[likely]] {
@@ -49,6 +51,7 @@ def overlay(text, edit):
             std::memcpy(base + ctx.esp, &v, 4);
         };
 """
+        guard = scene17.overlay(guard, 1)
         fast = edit(fast, block, guard + plain + "    } else {\n" + block + "    }\n")
     result = edit(raw, body, HEAD + body + MID + fast + TAIL)
     if text != raw and text != result:

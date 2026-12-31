@@ -1,5 +1,6 @@
 """Keep call-free loop registers local and guard contiguous material accesses."""
 from hashlib import sha256
+import scene17
 import re
 
 PINS = {
@@ -38,7 +39,7 @@ def local(block):
 
 
 def direct(block, stack):
-    # A 12-byte window at either start must fit within a direct low bank.
+    # A 12-byte window at either start must fit within a direct address range.
     addr = "(ctx.esp + 16u)" if stack else "((ctx.eax - 4u) | ctx.ebx)"
     lines = block.splitlines(True)
     for i, line in enumerate(lines):
@@ -49,6 +50,7 @@ def direct(block, stack):
 
 
 def overlay(text, edit):
+    text = scene17.overlay(text)
     raw = original(text)
     if TAG in raw:
         raise ValueError("Broken geometry markers")
@@ -68,6 +70,8 @@ def overlay(text, edit):
             if not block or new.count(block) != 1:
                 raise ValueError(a)
             fast = direct(block, a == "37010") if pc == "36E70" else local(block)
+            if pc == '36E70':
+                fast = scene17.overlay(fast, 1)
             new = edit(new, block, OPEN + block + MID + fast + END)
         result = edit(result, old, new)
     if text != raw and text != result:

@@ -24,6 +24,8 @@ for bad in (unit.replace(g.END, "", 1), raw.replace("loc_00037724:", "bad:", 1),
     raise AssertionError("Accepted changed translation")
 
 cpp = r"""
+// This isolated harness replaces individual XDK calls with tracing stubs.
+#define THPS_REFERENCE_PAIR17
 #include "stack10.h"
 #include <windows.h>
 #include <algorithm>

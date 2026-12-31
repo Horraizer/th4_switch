@@ -1,5 +1,6 @@
 """Specialize the cached texture check without changing any device calls."""
 from hashlib import sha256
+import scene17
 
 PIN = "7a55e72db249a9712336497fa5e520dcf8d3f9186d8315d4cb6053ffaf623c6b"
 CHECK = """#ifndef THPS_REFERENCE_BINDING
@@ -28,6 +29,7 @@ CHECK = """#ifndef THPS_REFERENCE_BINDING
     }
 #endif
 """
+CHECK = scene17.overlay(CHECK, 1)
 JOIN = """#ifndef THPS_REFERENCE_BINDING
 thps_change_texture:
 #endif
@@ -35,6 +37,7 @@ thps_change_texture:
 
 
 def overlay(text, edit):
+    text = scene17.overlay(text)
     raw = text.replace(CHECK, "").replace(JOIN, "")
     first = "X86_FUNC(__imp__sub_0003B280)"
     i = raw.index(first)

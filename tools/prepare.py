@@ -56,6 +56,9 @@ import queue15
 import emit15
 import idle15
 import revert16
+import pair17
+import queue17
+import gpu17
 import gpu15
 import logic15
 import layout03
@@ -213,6 +216,8 @@ for path in runtime.glob("*/*"):
     text = queue15.runtime(sub, text, edit)
     text = idle15.runtime(sub, text, edit)
     text = revert16.runtime(sub, text, edit)
+    text = pair17.runtime(sub, text, edit)
+    text = queue17.runtime(sub, text, edit)
     put("runtime/" + sub, compact15.runtime(sub, text, edit))
 
 put("runtime/gpu/equal13.h", read(Path("tools/equal13.h")))
@@ -287,6 +292,7 @@ for path in [host / name for name in switch_files.split()] + list((host / "compa
         text = sampler14.deko(text, edit)
         text = stages14.deko(text, edit)
         text = gpu15.deko(text, edit)
+        text = gpu17.deko(text, edit)
         text = '#include "fps_toggle.h"\n' + text
         text = edit(text, "        uint64_t gap = now_ns - last_present_ns_;",
                     "        uint64_t gap = now_ns - last_present_ns_;\n        thps::frame_history.Push(gap);")
@@ -327,7 +333,7 @@ text = texture06.settings(text, edit)
 text = geometry08.settings(text, edit)
 text = edit(text, '{"state_tracking", gpu::g_track_state}', '{"register_banks", true}')
 text = edit(text, "g_texture_check_frames = 8", "g_texture_check_frames = 1")
-text = edit(text, 'FNR3_NX_BUILD, FNR3_NX_STAMP', '"THPS4 NX 0.16", "Xbox 4928"')
+text = edit(text, 'FNR3_NX_BUILD, FNR3_NX_STAMP', '"THPS4 NX 0.17", "Xbox 4928"')
 text = edit(text, part(main, (164, 164)), '    gpu::g_track_state = false;  // The 4928 HLE writes state directly.\n')
 text = edit(text, 't["fps_cap"].value_or(s.fps_cap)', 'std::clamp<uint32_t>(t["fps_cap"].value_or(s.fps_cap), 1, 60)')
 text = edit(text, 't["render_percent"].value_or(s.render_percent)', 'std::clamp<uint32_t>(t["render_percent"].value_or(s.render_percent), 25, 100)')
@@ -425,6 +431,9 @@ for number in revert16.PINS:
     unit = f"generated/x86_recomp.{number}.cpp"
     if (work / unit).is_file():
         put(unit, revert16.overlay(number, read(work / unit)))
+unit = "generated/x86_recomp.14.cpp"
+if (work / unit).is_file():
+    put(unit, pair17.overlay(read(work / unit)))
 unit = "generated/x86_recomp.20.cpp"
 if (work / unit).is_file():
     put(unit, emit12.overlay(read(work / unit), edit))
