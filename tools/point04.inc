@@ -6,17 +6,24 @@ X86_EXTERN_FUNC(__imp__sub_0012628D);
 
 template<bool PC24>
 static inline void TransformPoint(X86Context& ctx, uint8_t* base) {
-    const uint32_t src = X86_MEM32(ctx.esp + 8);
-    const uint32_t mat = X86_MEM32(ctx.esp + 12);
-    const uint32_t dst = X86_MEM32(ctx.esp + 4);
-    if ((mat & 0x03ffffffu) > 0x03ffffc0u ||
+    const uint32_t first = ctx.esp + 4;
+    if ((first & 0x03ffffffu) > 0x03fffff4u) {
+        __imp__sub_0012628D(ctx, base);
+        return;
+    }
+    uint32_t args[3];
+    const auto* frame = base + thps_va(first);
+    std::memcpy(args, frame, sizeof(args));
+    const auto [dst, src, mat] = args;
+    if ((src & 0x03ffffffu) > 0x03fffff4u ||
+        (mat & 0x03ffffffu) > 0x03ffffc0u ||
         (dst & 0x03ffffffu) > 0x03fffff0u) {
         __imp__sub_0012628D(ctx, base);
         return;
     }
-    const double x = X86_MEMF32(src);
-    const double y = X86_MEMF32(src+4);
-    const double z = X86_MEMF32(src+8);
+    float point[3];
+    std::memcpy(point, base + thps_va(src), sizeof(point));
+    const double x = point[0], y = point[1], z = point[2];
     float m[16], out[4];
     std::memcpy(m, base + thps_va(mat), sizeof(m));
     const auto p = [](double a) {
@@ -48,7 +55,7 @@ static inline void TransformPoint(X86Context& ctx, uint8_t* base) {
     std::memcpy(base + thps_va(dst), out, sizeof(out));
     ctx.ecx = dst;
     ctx.edx = mat;
-    ctx.eax = X86_MEM32(ctx.esp+4);
+    std::memcpy(&ctx.eax, frame, 4);  // destination can overlap the argument
     ctx.esp += 16;
 }
 

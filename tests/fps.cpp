@@ -77,6 +77,13 @@ int main() {
         assert(ImGui::GetFrameCount() == frames + int(visible));
         assert(backend.draws == draws + int(visible));
     };
+    auto& history = thps::frame_history;
+    assert(!history.Latest() && !history.Peak());
+    history.Push(33333333);
+    for (int i = 0; i < 59; ++i) history.Push(16666667);
+    assert(history.At(0) == 33333333 && history.Peak() == 33333333 && history.Latest() == 16666667);
+    history.Push(20000000);
+    assert(history.Peak() == 20000000 && history.Latest() == 20000000);
     auto poll = [](u64 buttons, int port = 0) {
         auto& pad = input::g_pads[port];
         int before = pad.polls;
@@ -113,6 +120,34 @@ int main() {
             check(!initial);
             poll(0);
             assert(!poll(left | right).buttons);
+            for (int n = 0; n < 12; ++n) {
+                assert(!poll(left | right).buttons);
+                assert(thps::fps_toggle.Display(initial) == thps::FpsToggle::Timing);
+            }
+            for (int height : {720, 1080}) {
+                backend.swap_w_ = height * 16 / 9;
+                backend.swap_h_ = height;
+                history.Push(33333333);
+                history.Push(16666667);
+                backend.fps_ = 0; // No one-second average yet.
+                check(true);
+                backend.fps_ = 59.8;
+                check(true);
+                const ImDrawData* dd = ImGui::GetDrawData();
+                assert(dd && dd->TotalVtxCount > 4 * 60);
+                bool slow = false, normal = false, late = false;
+                for (int i = 0; i < dd->CmdListsCount; ++i)
+                    for (const auto& v : dd->CmdLists[i]->VtxBuffer) {
+                        assert(v.pos.x >= 0 && v.pos.x < backend.swap_w_ &&
+                               v.pos.y >= 0 && v.pos.y < height / 10);
+                        normal |= v.col == IM_COL32(108,230,185,255);
+                        slow |= v.col == IM_COL32(255,91,83,255);
+                        late |= v.col == IM_COL32(255,196,69,255);
+                    }
+                assert(slow && normal && late);
+            }
+            poll(0);
+            assert(!poll(left | right).buttons);
             check(initial);
             poll(0);
             assert(g_show_fps == initial);
@@ -124,5 +159,5 @@ int main() {
     assert(poll(right).buttons == 32);
     check(true);
     ImGui::DestroyContext();
-    std::puts("PASS L3+R3 input, hold, release, reconnect, both startup settings and FPS draw lists");
+    std::puts("PASS L3+R3 input, hold, release, reconnect, three modes, 60 gaps, 720/1080 UI and both defaults");
 }

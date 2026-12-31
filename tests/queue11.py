@@ -5,9 +5,11 @@ from pathlib import Path
 os.chdir(Path(__file__).resolve().parents[1])
 sys.path.insert(0, "tools")
 import queue11 as patch
+import queue12 as latest
 
 q = Path("work/runtime/gpu/render_thread.cpp").read_text("ascii")
-assert q.count(patch.NEW) == 1 and patch.HELPER in q
+active = patch.NEW.replace(latest.OLD_BLOCK, latest.NEW_BLOCK)
+assert active != patch.NEW and q.count(active) == 1 and patch.HELPER in q
 
 def part(a, b):
     i = q.index(a)
@@ -15,7 +17,7 @@ def part(a, b):
 
 body = part("            VisitRanges(s, [&](size_t off, size_t len) {",
             "#ifndef __SWITCH__\n            if (audit_state_) for")
-assert body.count(patch.NEW) == 1
+assert body.count(active) == 1
 cpp = r"""
 #include "gpu/state.h"
 #include <bit>
@@ -42,7 +44,7 @@ struct Probe {
         auto sent=reinterpret_cast<const uint8_t*>(&sent_);
         auto now=reinterpret_cast<const uint8_t*>(&s);
         if constexpr(fast){
-""" + body + "        }else{\n" + body.replace(patch.NEW,patch.OLD) + r"""
+""" + body + "        }else{\n" + body.replace(active,patch.OLD) + r"""
         }
     }
 };

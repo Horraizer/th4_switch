@@ -27,6 +27,10 @@ import timing06
 import gpu07
 import gpu10
 import gpu11
+import gpu12
+import bind12
+import emit12
+import queue12
 import queue11
 import stack10
 import traverse11
@@ -34,6 +38,7 @@ import draw11
 import queue07
 import geometry07
 import geometry08
+import geometry12
 import layout03
 
 root = Path(__file__).resolve().parents[1]
@@ -116,6 +121,13 @@ for path in runtime.glob("*/*"):
         text = edit(text, "#define X86_MEM8", alias + "#define X86_MEM8")
         for key in ("(uint32_t)(a)", "ctx.edi", "ctx.esi"):
             text = edit(text, "base + " + key, "base + thps_va(" + key + ")")
+    if sub == "cpu/dispatch.cpp":
+        # This game's empty continuation list needs neither a bitmap nor a
+        # bit lookup on each indirect call. Preserve nonempty maps verbatim.
+        text = edit(text, "    g_continuation.assign(g_hi - g_lo, false);",
+                    "    if (X86Continuations[0]) g_continuation.assign(g_hi - g_lo, false);")
+        text = edit(text, "if (target >= g_lo && target < g_hi && g_continuation[",
+                    "if (X86Continuations[0] && target >= g_lo && target < g_hi && g_continuation[")
     if sub == "kernel/kernel.h":
         text = edit(text, "g_base + va", "g_base + thps_va(va)")
     if sub == "kernel/memory.h":
@@ -173,6 +185,7 @@ for path in runtime.glob("*/*"):
     text = draw11.runtime(sub, text, edit)
     if sub == "gpu/render_thread.cpp":
         text = queue11.overlay(text, edit)
+        text = queue12.runtime(sub, text, edit)
     put("runtime/" + sub, geometry08.runtime(sub, text, edit))
 
 put("runtime/gpu/geometry08.h", read(Path("tools/geometry08.h")))
@@ -240,6 +253,10 @@ for path in [host / name for name in switch_files.split()] + list((host / "compa
         text = edit(text, "AnyStageWraps(s) && UnitTexcoords(s, a);",
                     "AnyStageWraps(s) && (static_uv ? uv_cache_.Unit(s, a) : UnitTexcoords(s, a));")
         text = gpu11.deko(text, edit)
+        text = gpu12.deko(text, edit)
+        text = '#include "fps_toggle.h"\n' + text
+        text = edit(text, "        uint64_t gap = now_ns - last_present_ns_;",
+                    "        uint64_t gap = now_ns - last_present_ns_;\n        thps::frame_history.Push(gap);")
     put("switch/" + path.relative_to(host).as_posix(), text)
 
 # Keep the regular 4-port libnx input route and vibration. No corner menu.
@@ -277,7 +294,7 @@ text = texture06.settings(text, edit)
 text = geometry08.settings(text, edit)
 text = edit(text, '{"state_tracking", gpu::g_track_state}', '{"register_banks", true}')
 text = edit(text, "g_texture_check_frames = 8", "g_texture_check_frames = 1")
-text = edit(text, 'FNR3_NX_BUILD, FNR3_NX_STAMP', '"THPS4 NX 0.11", "Xbox 4928"')
+text = edit(text, 'FNR3_NX_BUILD, FNR3_NX_STAMP', '"THPS4 NX 0.12", "Xbox 4928"')
 text = edit(text, part(main, (164, 164)), '    gpu::g_track_state = false;  // The 4928 HLE writes state directly.\n')
 text = edit(text, 't["fps_cap"].value_or(s.fps_cap)', 'std::clamp<uint32_t>(t["fps_cap"].value_or(s.fps_cap), 1, 60)')
 text = edit(text, 't["render_percent"].value_or(s.render_percent)', 'std::clamp<uint32_t>(t["render_percent"].value_or(s.render_percent), 25, 100)')
@@ -292,12 +309,49 @@ text += """
 namespace host {
 bool ShowFps() { return thps::fps_toggle.Visible(g_show_fps); }
 void FpsUi(double fps) {
-    if (fps <= 0) return;
+    const auto mode = thps::fps_toggle.Display(g_show_fps);
+    if (mode == thps::FpsToggle::Hidden) return;
     auto* draw = ImGui::GetForegroundDrawList();
     const auto dim = ImGui::GetIO().DisplaySize;
-    float scale = dim.y / 720.0f;
+    const float scale = dim.y / 720.0f;
+    char msg[80];
+    if (mode == thps::FpsToggle::Timing) {
+        const auto& history = thps::frame_history;
+        const float left = (dim.x - 380 * scale) * 0.5f;
+        const float x = left + 10 * scale;
+        const float bottom = 61 * scale;
+        const auto white = IM_COL32_WHITE;
+        const auto normal = IM_COL32(108,230,185,255);
+        const auto late = IM_COL32(255,196,69,255);
+        const auto slow = IM_COL32(255,91,83,255);
+        draw->AddRectFilled({left, 5*scale}, {left+380*scale, 67*scale}, IM_COL32(0,0,0,190), 4*scale);
+        if (fps > 0) std::snprintf(msg, sizeof(msg), "%.1f FPS", fps);
+        else std::snprintf(msg, sizeof(msg), "-- FPS");
+        draw->AddText(ImGui::GetFont(), 17*scale, {x, 8*scale}, white, msg);
+        const auto ms = [&](uint64_t ns, bool peak) {
+            const char* label = peak ? "MAX " : "";
+            if (!ns) std::snprintf(msg, sizeof(msg), "%s-- ms", label);
+            else if (ns >= 1000000000ull) std::snprintf(msg, sizeof(msg), "%s>=1 s", label);
+            else std::snprintf(msg, sizeof(msg), "%s%.2f ms", label, double(ns) / 1e6);
+            draw->AddText(ImGui::GetFont(), 17*scale, {x+(peak?220:106)*scale, 8*scale},
+                          ns > 25000000 ? slow : ns > 18000000 ? late : normal, msg);
+        };
+        ms(history.Latest(), false);
+        ms(history.Peak(), true);
+        for (unsigned i = 0; i < history.count; ++i) {
+            const auto ns = history.At(i);
+            if (!ns) continue;
+            float h = ns >= 40000000 ? 32.0f : float(ns) * 0.0000008f;
+            const float px = x + i * 6 * scale;
+            draw->AddRectFilled({px, bottom - h*scale}, {px + 5*scale, bottom},
+                                ns > 25000000 ? slow : ns > 18000000 ? late : normal);
+        }
+        const float line = bottom - (800.0f / 60) * scale;
+        draw->AddRectFilled({x,line}, {x+360*scale,line+scale}, IM_COL32(255,255,255,180));
+        return;
+    }
+    if (fps <= 0) return;
     float left = (dim.x - 110 * scale) * 0.5f;
-    char msg[32];
     std::snprintf(msg, sizeof(msg), "%4.1f FPS", fps);
     draw->AddRectFilled({left, 5*scale}, {left+110*scale, 32*scale}, IM_COL32(0,0,0,175), 4*scale);
     draw->AddText(ImGui::GetFont(), 20*scale, {left+10*scale, 8*scale}, IM_COL32_WHITE, msg);
@@ -320,8 +374,16 @@ if (work / unit).is_file():
 for number in stack10.SITES:
     unit = f"generated/x86_recomp.{number}.cpp"
     if (work / unit).is_file():
-        put(unit, stack10.overlay(number, read(work / unit)))
+        text = stack10.overlay(number, read(work / unit))
+        if number == 14:
+            text = geometry12.overlay(text, edit)
+        if number == 16:
+            text = bind12.overlay(text, edit)
+        put(unit, text)
         put("generated/stack10.h", read(Path("tools/stack10.h")))
+unit = "generated/x86_recomp.20.cpp"
+if (work / unit).is_file():
+    put(unit, emit12.overlay(read(work / unit), edit))
 unit = "generated/x86_recomp.16.cpp"
 if (work / unit).is_file():
     full = read(work / unit)

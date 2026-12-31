@@ -120,6 +120,13 @@ py -3.12 -B tests/queue11.py
 py -3.12 -B tests/gpu11.py
 py -3.12 -B tests/traverse11.py
 py -3.12 -B tests/tour11.py
+py -3.12 -B tests/bind12.py
+py -3.12 -B tests/dispatch12.py
+py -3.12 -B tests/emit12.py
+py -3.12 -B tests/geometry12.py
+py -3.12 -B tests/gpu12.py
+py -3.12 -B tests/long12.py
+py -3.12 -B tests/queue12.py
 py -3.12 -B tests/queue07.py
 py -3.12 -B tests/gpu07.py
 ```
@@ -301,6 +308,26 @@ all missions or camera angles. Host CPU timings from the snippet tests
 help isolate changes. Only measurements on a Switch can establish console
 frame times. For repeatable comparisons keep the route, clocks, aspect
 ratio and shader cache the same between builds.
+
+### Frame pacing and the second route in 0.12
+
+```powershell
+py -3.12 -B tests/run.py parks12 --extended --verify-state --verify-quads --verify-shadows
+py -3.12 -B tests/run.py frames12 --extended --reference --verify-shadows
+```
+
+The longer route changes the turns and tricks and extends the checked
+interval at each park from 420 to 1020 frames. Run both routes. The checks
+cover the same archives and draw progress, not every goal in Career.
+The platform test exercises all three controller shortcut states, stick
+release, interval history and HUD drawing at both output sizes.
+
+The bind, geometry and emit tests compare the generated operations with
+their unmodified counterparts, including memory aliases and address
+boundaries. The dispatch test checks empty and populated continuation
+tables. The GPU and queue tests compare state changes, delta packets and
+cache invalidation. Benchmark timings printed by these host checks only
+describe the local compiler and machine.
 
 ### Check shaders
 

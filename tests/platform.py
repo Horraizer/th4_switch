@@ -49,6 +49,9 @@ with tempfile.TemporaryDirectory(dir="build/smoke", prefix="platform-") as name:
     # Execute the port's actual input mapping and UI up to the GPU upload.
     main = "switch/main.cpp"
     hid = "switch/input.cpp"
+    assert source.count("thps::frame_history.Push(gap);") == 1
+    present = part(deko, "void DekoBackend::Present(", "void DekoBackend::LogPerf()")
+    assert present.index("gap = now_ns - last_present_ns_;") < present.index("thps::frame_history.Push(gap);") < present.index("DrawUi(image);")
     assert "\n    InitUi();\n" in (project / main).read_text("ascii")
     assert "\n    InitUi();\n" in source and "    DrawUi(image);" in source
     pieces["fps_ui"] = (part(main, "void InitUi() {", "\n}  // namespace") +

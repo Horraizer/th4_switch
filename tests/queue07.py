@@ -22,6 +22,11 @@ def part(a, b, src=q):
     return src[i:src.index(b, i)]
 
 def probe(tag, src):
+    send = part("    void SendState(", "    // resources by guest header")
+    if src is old:
+        # Pre-07 Delta also compares the changed pieces before storing them.
+        assert "StoreDelta(" in send and "StoreDelta(" not in old
+        send = send.replace("StoreDelta(", "Delta(")
     return "struct " + tag + r""" {
     State sent_;
     Batch b, *cur_=&b;
@@ -35,8 +40,7 @@ def probe(tag, src):
 """ + part("    bool previous_device_", "    void TrackDraw(") + part(
     "    void Snapshot(", "    // a snapshot in the batch", src) + part(
     "    bool compact_streams_", "    // the render thread: the copy", src) + part(
-    "    void Delta(", "    // what changed since", src) + part(
-    "    void SendState(", "    // resources by guest header") + "};\n"
+    "    void Delta(", "    // what changed since", src) + send + "};\n"
 
 assert "HeaderWords ReadHeader(" in q
 cpp = r"""

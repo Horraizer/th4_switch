@@ -28,11 +28,11 @@ static uint32_t bits() {
     return seed ^= seed<<5;
 }
 static unsigned tested;
-static void check(uint32_t src, uint32_t mat, uint32_t dst, unsigned pc, unsigned top, bool wild) {
+static void check(uint32_t src, uint32_t mat, uint32_t dst, unsigned pc, unsigned top, bool wild, uint32_t stack=512) {
     static std::vector<uint8_t> a(0x4000800), b(a.size());
     uint8_t* base = a.data();
     X86Context ctx{}, other{};
-    ctx.esp = 512;
+    ctx.esp = stack;
     ctx.fcw = uint16_t((pc<<8) | 127);
     ctx.fsw = uint16_t(bits());
     ctx.top = top;
@@ -45,9 +45,9 @@ static void check(uint32_t src, uint32_t mat, uint32_t dst, unsigned pc, unsigne
         if (wild) X86_MEM32(at) = bits();
         else X86_MEMF32(at) = float(int32_t(bits())) / 3317.0f;
     }
-    X86_MEM32(516) = dst;
-    X86_MEM32(520) = src;
-    X86_MEM32(524) = mat;
+    X86_MEM32(stack+4) = dst;
+    X86_MEM32(stack+8) = src;
+    X86_MEM32(stack+12) = mat;
     const size_t edge = 0x3ffff00;
     std::memcpy(b.data(), base, 1024);
     std::memcpy(b.data()+edge, base+edge, 512);
@@ -69,6 +69,10 @@ int main() {
             check(src,mat,loc[i%8],pc,top,i%3==0);
         }
         for (unsigned i=1; i<=64; ++i) check(32,0x4000000-i,256,pc,top,false);
+        for (unsigned i=1; i<=16; ++i) {
+            check(32,96,256,pc,top,false,0x4000000-i);
+            check(0x4000000-i,96,256,pc,top,false);
+        }
         for (unsigned i=1; i<=16; ++i) check(32,96,0x4000000-i,pc,top,false);
     }
     std::printf("PASS transform full CPU and memory checks: %u\n", tested);

@@ -43,11 +43,13 @@ def runtime(path, text, edit):
                 const RecordedIndices captured""")
     text = edit(text, "            const bool reuse = sp.from == prev.span.from", """            uint32_t saved;
             if (bounded && geometry_.Capture(cur_->geometry, cur_->id, sp.from, sp.bytes, src, saved)) {
-                const uint32_t mask = 1;
                 sp.bytes |= thps::kSavedSpan;
-                const SpanAt e{sp, saved};
-                c.size = Put(&mask, sizeof(mask)) + 1;
-                Put(&e, sizeof(e));
+                // Stream zero is the entire FVF layout. Write the mask and
+                // record in one reservation without changing replay offsets.
+                struct Packet { uint32_t mask; SpanAt span; };
+                static_assert(sizeof(Packet) == 4 + sizeof(SpanAt) && sizeof(SpanAt) % 4 == 0);
+                const Packet packet{1, {sp, saved}};
+                c.size = Put(&packet, sizeof(packet)) + 1;
                 ++perf_copied_;
                 return true;
             }

@@ -13,9 +13,11 @@ static inline bool TryDeviceRef(X86Context& ctx, uint32_t res) {
     const uint32_t common = R32(res);
     if ((common & 0x70000u) == 0x50000u) return false;  // parent surface
     if (!Add && (common & 0x78ffffu) == 0x80000u) return false;  // may free
-    W32(ctx.esp - 4, res);
-    W32(ctx.esp - 8, 0xfffffff0u);
-    if (!Add) W32(bottom, ctx.esi);
+    // The complete frame already passed the window and alias checks.
+    // Translate it once. AddRef does not touch the saved-ESI slot.
+    const uint32_t frame[] = {ctx.esi, 0xfffffff0u, res};
+    std::memcpy(static_cast<uint8_t*>(HostPtr(bottom)) + (Add ? 4 : 0),
+                frame + (Add ? 1 : 0), Add ? 8 : 12);
     ctx.last_icall = Add ? SYM(D3D_InternalAddRef) : SYM(D3D_InternalRelease);
     W32(res, Add ? common + 0x80000u : common - 0x80000u);
     return true;

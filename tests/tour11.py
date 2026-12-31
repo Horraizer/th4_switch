@@ -3,10 +3,13 @@ import re
 
 LEVELS = ("sch", "sf2", "alc", "kon", "jnk", "lon", "zoo", "cnv", "hof")
 SAMPLES = tuple(2400 + 900 * i for i in range(len(LEVELS)))
+EXTENDED = tuple(2400 + 1500 * i for i in range(len(LEVELS)))
 SUFFIXES = ("scn", "", "ped", "col")
 
 
-def check(text, size):
+def check(text, size, *, extended=False):
+    samples = EXTENDED if extended else SAMPLES
+    end_offset = 720 if extended else 120
     text = text.lower()
     if any(token in text for token in ("[error]", "[fatal]")):
         raise ValueError("Guest reported an error")
@@ -14,7 +17,7 @@ def check(text, size):
     if [m[1] for m in scenes] != ["skateshop", *LEVELS]:
         raise ValueError("Missing or out-of-order level")
     counts = {}
-    for scene, end, frame in zip(scenes[1:], [m.start() for m in scenes[2:]] + [len(text)], SAMPLES):
+    for scene, end, frame in zip(scenes[1:], [m.start() for m in scenes[2:]] + [len(text)], samples):
         level = scene[1]
         section = text[scene.start():end]
         last = 0
@@ -29,11 +32,11 @@ def check(text, size):
                 last = max(last, r.end())
             if not total or total != size(name):
                 raise ValueError("Incomplete read of " + name)
-        # Seven 60-present intervals after load and before the pause menu.
+        # Seven or seventeen 60-present intervals after load and before the pause menu.
         rows = [(int(a), int(b), int(c)) for a, b, c in
                 re.findall(r"renderer: frame (\d+), (\d+) draws, (\d+) empty frames", section[last:])
-                if frame - 300 <= int(a) <= frame + 120]
-        if [r[0] for r in rows] != list(range(frame - 300, frame + 121, 60)) or any(r[2] for r in rows):
+                if frame - 300 <= int(a) <= frame + end_offset]
+        if [r[0] for r in rows] != list(range(frame - 300, frame + end_offset + 1, 60)) or any(r[2] for r in rows):
             raise ValueError("Missing or empty frames on " + level)
         if any(x[1] >= y[1] for x, y in zip(rows, rows[1:])):
             raise ValueError("Stalled rendering on " + level)
