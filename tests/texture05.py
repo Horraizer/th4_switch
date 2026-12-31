@@ -73,7 +73,12 @@ struct DekoBackend{
     unsigned BindGuestTexture(const State&,int,const TextureDesc&,const FormatInfo&,DrawTextures&);
     unsigned BindTexture(const State& s,int i,DrawTextures& b){
         b.fmt[i]=kBgra; stage_img_[i]=nullptr;
-        if(!s.textures[i]) return 0;
+        assert(s.textures[i]);
+        if(s.textures[i]>=500){
+            b.info[i].kind=s.textures[i]==500?kTex3D:kTexCube;
+            b.info[i].shadow=1;
+            return 0;
+        }
         return BindGuestTexture(s,i,d,FormatInfo{},b);
     }
     bool BindStageTextures(const State&,DrawTextures&);
@@ -105,7 +110,7 @@ int main(){
     for(int i=0;i<60;++i){t.presents_=i;draw();draw();}
     assert(sizes==1&&full==60&&samples==0&&reads==0&&t.tex_uploads_==1&&t.sig_bytes_==60*4096);
     ++value;++epoch;draw();assert(t.tex_uploads_==2&&full==61);
-    ++kernel::cells[4];draw();assert(t.stage_memo_misses_==245&&full==61);
+    ++kernel::cells[4];draw();assert(t.stage_memo_misses_==62&&t.stage_memo_hits_==60&&t.empty_stages_==366&&full==61);
     ++t.presents_;t.d.linear=true;draw();assert(sizes==2&&t.tex_uploads_==3);
     ++t.presents_;t.d.linear=false;draw();assert(sizes==2&&t.tex_uploads_==4);
     ++t.presents_;t.d.width=32;draw();assert(sizes==3&&t.tex_uploads_==5);
@@ -113,6 +118,18 @@ int main(){
     for(int i=64;i<72;++i){t.presents_=i;draw();}
     assert(samples==8&&full==66);
     ++t.presents_;t.d.format=11;draw();++value;draw();assert(reads==2&&t.tex_uploads_==7);
+    for(unsigned j=0;j<4;++j){
+        State alt{};
+        for(unsigned h:{1u,0u,1u,500u,500u,501u,501u,0u}){
+            alt.textures[j]=h;
+            DrawTextures out;
+            assert(t.BindStageTextures(alt,out));
+            assert(out.view[j]==(h==500?98:h==501?97:h?3:99));
+            assert(!out.info[j].shadow);
+            assert(bool(t.stage_img_[j])==(h==1));
+            if(!h)assert(!t.stage_memo_[j].valid);
+        }
+    }
     copy(64,64,16,16,3);copy(64,32,4,6,2);copy(16,32,3,3,1);
     puts("PASS size cache, epochs, header, P8, empty stages, mip copies");
 }

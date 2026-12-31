@@ -130,6 +130,11 @@ py -3.12 -B tests/queue12.py
 py -3.12 -B tests/draw13.py
 py -3.12 -B tests/equal13.py
 py -3.12 -B tests/geometry13.py
+py -3.12 -B tests/sampler14.py
+py -3.12 -B tests/geometry14.py
+py -3.12 -B tests/logic14.py
+py -3.12 -B tests/queue14.py
+py -3.12 -B tests/gpu14.py
 py -3.12 -B tests/gpu13.py
 py -3.12 -B tests/late13.py
 py -3.12 -B tests/queue13.py
@@ -334,6 +339,41 @@ boundaries. The dispatch test checks empty and populated continuation
 tables. The GPU and queue tests compare state changes, delta packets and
 cache invalidation. Benchmark timings printed by these host checks only
 describe the local compiler and machine.
+
+### Investigating a busy frame in 0.14
+
+Check the three thread placement messages in the log. Compare the same
+route, clock settings and camera direction after warming the shader cache.
+Keep loading screens and the first shader compile separate. The title
+window covers the time after the previous frame wait through the next
+submission. The renderer and GPU overlap that interval. Adding their
+times double counts work. The two CPU reports and the display report
+can cover different sets of frames.
+
+- `sampler14.py` tests collisions and exhaustion with a descriptor encoder
+  double. The cache compares the full deko3d encoding. Bytes between
+  fields of the input structure must not select a different slot. At a
+  rollover a full barrier protects old reads. Presentation slots survive,
+  all stage memos expire, and the next draw invalidates descriptor caches
+  after writing the new entries. Check the sampler slot and roll counts
+  over repeated level changes and compare shadow edges and texture filters.
+- `texture05.py` checks empty stages, the three dummy texture kinds, live
+  rebinds, header edits and palette changes. The hit rate now covers bound
+  stages only. The log lists skipped empty stages separately. Texture data
+  comparisons retain their original coverage and frequency.
+- `gpu14.py` checks fixed-function uniform ranges against generated shader
+  reads. Custom shader hooks retain the full block. The binding size and
+  reserved GPU range stay the same.
+- `geometry14.py` checks guest state and stack access in the material
+  dispatcher. `logic14.py` compares animation key scans, including the
+  path for unusual stacks and overlapping data. No keys cross a frame.
+- `queue14.py` compares index bounds while populating immutable entries.
+  `queue06.py` exercises the live queue with sleepers, busy periods,
+  out-of-order wait targets, a spurious notification and shutdown.
+- `platform.py` exercises the Switch file path on a Windows host. Repeated
+  parallel reads previously failed intermittently on this host. Two shared
+  scratch blocks cover simultaneous transfers. Additional readers own
+  private storage for the duration of the call.
 
 ### Early turns and busy views in 0.13
 

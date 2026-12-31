@@ -10,6 +10,8 @@
 #include <filesystem>
 #include <functional>
 #include <future>
+#include <memory>
+#include <new>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -301,6 +303,26 @@ int fake_truncate(const wchar_t* p, off_t n) {
 #endif
 
 void Files() {
+#ifdef TEST_SWITCH
+    {
+        TransferScratch a,b,c;
+        auto* first=a.Get(16384);
+        auto* second=b.Get(32768);
+        auto* third=c.Get(65536);
+        assert(first && second && third && first!=second && first!=third && second!=third);
+        assert(a.Get(8)==first && b.Get(1)==second && c.Get(42)==third);
+        first[16383]=1; second[32767]=2; third[65535]=3;
+        assert(!a.Get(0) && !a.Get((1u<<20)+1));
+        assert(first[16383]==1 && second[32767]==2 && third[65535]==3);
+    }
+    {
+        TransferScratch next;
+        auto* p=next.Get(16384);
+        assert(p && p[16383]==1);
+        assert(next.Get(1u<<20));
+    }
+    std::puts("PASS simultaneous transfer buffers, overflow, reuse and limits");
+#endif
     Disc::Entry small{4000}, wad{(3u<<20)+11};
     handles[0].entry = handles[1].entry = &small;
     handles[2].entry = &wad;

@@ -43,6 +43,14 @@ import geometry08
 import geometry12
 import geometry13
 import gpu13
+import sampler14
+import stages14
+import gpu14
+import geometry14
+import queue14
+import sync14
+import io14
+import logic14
 import layout03
 
 root = Path(__file__).resolve().parents[1]
@@ -192,10 +200,12 @@ for path in runtime.glob("*/*"):
         text = queue12.runtime(sub, text, edit)
         text = queue13.runtime(sub, text, edit)
     text = draw13.runtime(sub, text, edit)
+    text = sync14.runtime(sub, text, edit)
+    text = io14.runtime(sub, text, edit)
     put("runtime/" + sub, geometry08.runtime(sub, text, edit))
 
 put("runtime/gpu/equal13.h", read(Path("tools/equal13.h")))
-put("runtime/gpu/geometry08.h", read(Path("tools/geometry08.h")))
+put("runtime/gpu/geometry08.h", queue14.overlay(read(Path("tools/geometry08.h")), edit))
 
 put("runtime/gpu/cpu06.h", read(Path("tools/cpu06.h")))
 
@@ -262,6 +272,9 @@ for path in [host / name for name in switch_files.split()] + list((host / "compa
         text = gpu11.deko(text, edit)
         text = gpu12.deko(text, edit)
         text = gpu13.deko(text, edit)
+        text = gpu14.deko(text, edit)
+        text = sampler14.deko(text, edit)
+        text = stages14.deko(text, edit)
         text = '#include "fps_toggle.h"\n' + text
         text = edit(text, "        uint64_t gap = now_ns - last_present_ns_;",
                     "        uint64_t gap = now_ns - last_present_ns_;\n        thps::frame_history.Push(gap);")
@@ -302,7 +315,7 @@ text = texture06.settings(text, edit)
 text = geometry08.settings(text, edit)
 text = edit(text, '{"state_tracking", gpu::g_track_state}', '{"register_banks", true}')
 text = edit(text, "g_texture_check_frames = 8", "g_texture_check_frames = 1")
-text = edit(text, 'FNR3_NX_BUILD, FNR3_NX_STAMP', '"THPS4 NX 0.13", "Xbox 4928"')
+text = edit(text, 'FNR3_NX_BUILD, FNR3_NX_STAMP', '"THPS4 NX 0.14", "Xbox 4928"')
 text = edit(text, part(main, (164, 164)), '    gpu::g_track_state = false;  // The 4928 HLE writes state directly.\n')
 text = edit(text, 't["fps_cap"].value_or(s.fps_cap)', 'std::clamp<uint32_t>(t["fps_cap"].value_or(s.fps_cap), 1, 60)')
 text = edit(text, 't["render_percent"].value_or(s.render_percent)', 'std::clamp<uint32_t>(t["render_percent"].value_or(s.render_percent), 25, 100)')
@@ -376,6 +389,9 @@ hooks += part(game / "bridge.cpp", (904, 907), (924, 951))
 hooks = edit(hooks, "once per system per frame, after the previous system's", "before system iteration. A previously completed")
 put("src/switch_prompts.h", read(Path("tools/switch_prompts.h")))
 put("src/hooks.cpp", resources.hooks(hooks, edit) + read(Path("tools/presentation.inc")) + "\n" + read(Path("tools/point04.inc")))
+unit = "generated/x86_recomp.25.cpp"
+if (work / unit).is_file():
+    put(unit, logic14.overlay(read(work / unit), edit))
 unit = "generated/x86_recomp.9.cpp"
 if (work / unit).is_file():
     put(unit, resources.guarded_insert(read(work / unit)))
@@ -387,6 +403,7 @@ for number in stack10.SITES:
             text = geometry12.overlay(text, edit)
         if number == 16:
             text = bind12.overlay(text, edit)
+            text = geometry14.overlay(text, edit)
         put(unit, text)
         put("generated/stack10.h", read(Path("tools/stack10.h")))
 unit = "generated/x86_recomp.20.cpp"
