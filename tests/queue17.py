@@ -10,6 +10,7 @@ path = "gpu/render_thread.cpp"
 q = (Path("work/runtime") / path).read_text("ascii")
 assert q.count(patch.NEW) == q.count(patch.FAST) == 1
 old = q.replace(patch.NEW, patch.OLD).replace(patch.FAST, patch.COPY)
+old = old.replace(patch.BOUNDARY, patch.MERGE)
 assert patch.runtime(path, old, str.replace) == patch.runtime(path, q, str.replace) == q
 assert patch.runtime("other", old, str.replace) == old
 try:
@@ -50,7 +51,13 @@ def probe(name, src):
 """
 
 
+h = Path("work/switch/gfx_common.h").read_text("ascii")
+sampler = part(h, "bool UnitTexcoords(", "constexpr uint32_t kFmtD16")
+start = "        const bool separate = prim == 5"
+decision = part(q, start, "            Put(src, bytes);")
+assert q.index(start) > q.index("bool DrawLists(")
 cpp = r"""
+#include <dxgiformat.h>
 #include "gpu/vertex.h"
 #include "gpu/geometry08.h"
 #include <algorithm>
@@ -63,6 +70,43 @@ cpp = r"""
 using namespace gpu;
 """ + part(q, "constexpr uint32_t kHeaderBytes", "// the recording's own timing") + \
     probe("Old", old) + probe("New", q) + r"""
+""" + sampler + r"""
+static bool canMerge(State& s,unsigned prim) {
+    Cmd t{Op::Lists}, *tail=&t;
+    t.a=prim;
+    t.c=3; t.data=0; t.size=0;
+    Batch b, *cur_=&b;
+    unsigned res=0,count=3;
+    auto MatchesQuad=[](const State&,unsigned){return true;};
+""" + decision + r"""
+        return true;
+    }
+    return false;
+}
+static void samplerBoundary(){
+    State s{};
+    s.tss[0][kTssAddressU]=kTaddressWrap;
+    assert(AnyStageWraps(s));
+    s.streams[0].stride=16;
+    assert(canMerge(s,5));
+    for(unsigned stride:{24u,28u}){
+        s.streams[0].stride=stride;
+        s.vs_handle=stride==24?0x142:0x144;
+        Assembled a;
+        a.regs=1u<<9; a.buffer_count=1;
+        a.elements[9]={DXGI_FORMAT_R32G32_FLOAT,0,uint16_t(stride-8)};
+        std::vector<uint8_t> data(6*stride,0);
+        float outside=1.25f;
+        std::memcpy(data.data()+6*stride-8,&outside,4);
+        a.buffers[0]={data.data(),6*stride,stride};
+        a.vertex_count=3;
+        assert(UnitTexcoords(s,a));
+        a.vertex_count=6;
+        assert(!UnitTexcoords(s,a));
+        assert(!canMerge(s,5) && canMerge(s,8));
+    }
+    puts("PASS mixed UV clamp and wrap draw boundaries");
+}
 constexpr size_t rs=offsetof(State,rs), vs=offsetof(State,vsc), st=offsetof(State,streams);
 void verify(){
     Old a; New b;
@@ -113,6 +157,7 @@ template<class P> double bench(const Range* r,int n,bool replay){
 }
 int main(){
     verify();
+    samplerBoundary();
     Range groups[][6]={
         {{rs,64},{vs,64},{rs+64,64},{vs+64,64},{rs+128,64},{vs+128,64}},
         {{rs,16},{st,16},{rs+64,16},{vs,16},{rs+128,16},{st+16,16}},
