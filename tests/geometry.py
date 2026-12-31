@@ -126,6 +126,85 @@ int main() {
     assert(!p.CopyVertices(s, big));
     p.play(big);
     assert(scans == 8 && p.out.vertex_count == 3);
+    auto recycle = [&] {
+        p.cur_->bytes.clear();
+        p.free_.push_back(p.cur_);
+        p.cur_ = p.NewBatch();
+    };
+    s.vs_handle = 0x142;
+    s.streams[0] = {32, 24};
+    s.base_vertex = 5;
+    for (bool indexed : {false, true}) {
+        recycle();
+        uint16_t ix[] = {4, 6, 5, 7};
+        std::vector<Cmd> cmds;
+        auto* src = ram + 1024 + (indexed ? 9 : 2) * 24;
+        auto beforeBytes = p.perf_copied_bytes_;
+        unsigned beforeScans = scans;
+        for (int j = 0; j < 3; ++j) {
+            Cmd cmd{Op::Draw};
+            cmd.a = 6; cmd.b = 2; cmd.c = 4;
+            if (indexed) {
+                cmd.d = 1; cmd.data = p.Put(ix, sizeof(ix));
+            }
+            std::memset(src, 1 + (j == 2), 96);
+            assert(p.CopyVertices(s, cmd));
+            cmds.push_back(cmd);
+        }
+        assert(p.perf_copied_bytes_ - beforeBytes == 192);
+        assert(p.cur_->bytes.size() == 192 + 3 * (4 + sizeof(SpanAt)) + (indexed ? 24 : 0));
+        std::memset(src, 99, 96);
+        ix[0] = 900;
+        p.cur_->bytes.reserve(p.cur_->bytes.capacity() + 4096);
+        for (int j = 0; j < 3; ++j) {
+            p.play(cmds[j]);
+            auto& a = p.out;
+            assert(a.regs == 0x209 && a.strip && !a.decode && a.vertex_count == 4);
+            assert(a.elements[0].format == DXGI_FORMAT_R32G32B32_FLOAT && !a.elements[0].offset);
+            assert(a.elements[3].format == DXGI_FORMAT_B8G8R8A8_UNORM && a.elements[3].offset == 12);
+            assert(a.elements[9].format == DXGI_FORMAT_R32G32_FLOAT && a.elements[9].offset == 16);
+            assert(a.buffer_count == 1 && a.buffers[0].bytes == 96 && a.buffers[0].stride == 24);
+            for (unsigned k = 0; k < 96; ++k)
+                assert(a.buffers[0].src[k] == 1 + (j == 2));
+            if (indexed) {
+                uint16_t expect[] = {4, 6, 5, 7};
+                assert(a.index16 && a.index_count == 4 && a.base_vertex == -4);
+                assert(!std::memcmp(a.index_src, expect, sizeof(expect)));
+            } else assert(!a.index_count && a.draw_count == 4);
+            assert(!t_copies);
+        }
+        assert(scans == beforeScans + (indexed ? 3 : 0));
+    }
+    recycle();
+    kernel::W32(36, 0);
+    Cmd bad{Op::Draw};
+    bad.a = 6; bad.c = 4; bad.b = sizeof(ram) / 24;
+    assert(!p.CopyVertices(s, bad) && !bad.size);
+    kernel::W32(36, 1024);
+    uint16_t sparse[] = {2, 5000, 5};
+    Cmd farDraw = p.capture(sparse, false);
+    farDraw.a = 6;
+    assert(p.CopyVertices(s, farDraw));
+    p.play(farDraw);
+    assert(p.out.draw_count == 3 && p.out.buffers[0].bytes == 72 && !p.out.index_count);
+    recycle();
+    s.base_vertex = 0;
+    s.vs_handle = 1;
+    s.vs = std::make_shared<VertexShader>();
+    s.vs->inputs[0] = {0, 0, 0x32};
+    s.vs->inputs[3] = {1, 0, 0x40};
+    s.streams[1] = {64, 4};
+    kernel::W32(68, 4096);
+    s.streams[1] = {};
+    Cmd shader0 = p.capture(nullptr);
+    p.play(shader0);
+    assert(p.out.buffer_count == 1 && p.out.regs == 1 && !t_copies);
+    s.streams[1] = {64, 4};
+    ram[4096] = 77;
+    Cmd multi = p.capture(nullptr);
+    ram[4096] = 88;
+    p.play(multi);
+    assert(p.out.buffer_count == 2 && p.out.buffers[1].src[0] == 77 && !t_copies);
     delete p.cur_;
 }
 """

@@ -1,7 +1,7 @@
 # ![Tony Hawk's Pro Skater 4 for Nintendo Switch](art/switch.svg)
 
 <p align="center">
-  <a href="https://github.com/Horraizer/th4_switch/releases/tag/v0.3"><strong>Release 0.3</strong></a> &middot;
+  <a href="https://github.com/Horraizer/th4_switch/releases/tag/v0.4"><strong>Release 0.4</strong></a> &middot;
   <a href="docs/BUILD.md"><strong>Build guide</strong></a> &middot;
   <a href="#controls"><strong>Controls</strong></a> &middot;
   <a href="docs/DEVELOPMENT.md"><strong>Tests</strong></a>
@@ -22,15 +22,15 @@ version of **Tony Hawk's Pro Skater 4** into C++ and renders it with
 
 ## Status
 
-The target is **60 FPS at stock clocks** with VSync. Version 0.3 uses
+The target is **60 FPS at stock clocks** with VSync. Version 0.4 uses
 the Xbox widescreen camera and fits the HUD to its original proportions.
 Choose `16:9` (default) or `4:3` in [settings](thps4-settings.toml).
 
 For an existing SD install, use the [small update](docs/BUILD.md#updating).
 The renderer reuses unchanged draw state and geometry and keeps the
-original view distance. Version 0.3 assigns the title, render worker
-and services to separate CPU cores. It also repairs particle submissions
-for rail grinds and falls. The [test guide](docs/DEVELOPMENT.md) explains
+original view distance. Version 0.4 reduces CPU work in visibility checks,
+vertex submission and shader selection. It keeps the separate CPU cores
+and restored grind and fall effects introduced in 0.3. The [test guide](docs/DEVELOPMENT.md) explains
 which checks run on a PC and what still needs a Switch.
 
 | Area | Coverage |
@@ -38,7 +38,7 @@ which checks run on a PC and what still needs a Switch.
 | Build | Windows builds the Switch program and verifies the SD folder. |
 | College | The PC replay checks input, draw order and projected shadows. |
 | Levels | The PC tour loaded nine levels. Full progression still needs playtesting. |
-| Switch | 0.2 ran on hardware. Check 0.3 frame times and effects at stock clocks. |
+| Switch | 0.2 ran on hardware. Check 0.4 frame times and effects at stock clocks. |
 | Network | Online play and System Link are outside this release. |
 
 ## Controls

@@ -50,7 +50,8 @@ struct Batch {
             }
 #endif""")
     text = edit(text, "    void HeaderAt(const void* field, uint32_t header) {",
-                """    uint8_t last_headers_[kHeaderCount][4 + kHeaderBytes]{};
+                """    bool compact_streams_ = false;
+    uint8_t last_headers_[kHeaderCount][4 + kHeaderBytes]{};
     void HeaderAt(const void* field, uint32_t header, size_t slot, bool reuse) {""")
     text = edit(text, "        Snapshot(header, rec);\n        uint32_t head[2]", """        Snapshot(header, rec);
         if (reuse && !std::memcmp(rec, last_headers_[slot], sizeof(rec))) {
@@ -99,10 +100,31 @@ struct Batch {
             for (size_t i = 0; i < 4; i++) HeaderAt(&sent_.palettes[i], s.palettes[i], 4+i, keep);
         }
         if (read_streams) {
-            const size_t before = cur_->bytes.size();
-            Delta(&sent_.streams, &s.streams, sizeof(s.streams));
-            const bool keep = reuse && before == cur_->bytes.size();
-            for (size_t i = 0; i < s.streams.size(); i++) HeaderAt(&sent_.streams[i].vb, s.streams[i].vb, 8+i, keep);
+            // Most world draws replace just stream 0. Header records already
+            // write the resolved buffer pointer. Send only a changed stride
+            // beside them and keep the full group on both mode transitions.
+            static constexpr State::Stream empty[15]{};
+            static_assert(sizeof(s.streams) == sizeof(empty) + sizeof(State::Stream));
+            const bool one = !track && ring_ &&
+                !std::memcmp(s.streams.data() + 1, empty, sizeof(empty));
+            if (one && compact_streams_) {
+                auto& dst = sent_.streams[0];
+                const auto& src = s.streams[0];
+                if (src.vb) {
+                    const bool keep = reuse && dst.vb == src.vb;
+                    dst.vb = src.vb;
+                    Delta(&dst.stride, &src.stride, sizeof(src.stride));
+                    HeaderAt(&dst.vb, src.vb, 8, keep);
+                } else {
+                    Delta(&dst, &src, sizeof(src));
+                }
+            } else {
+                const size_t before = cur_->bytes.size();
+                Delta(&sent_.streams, &s.streams, sizeof(s.streams));
+                const bool keep = reuse && before == cur_->bytes.size();
+                for (size_t i = 0; i < s.streams.size(); i++) HeaderAt(&sent_.streams[i].vb, s.streams[i].vb, 8+i, keep);
+            }
+            compact_streams_ = one;
         }
         if (read_targets) {
             const size_t before = cur_->bytes.size();

@@ -14,8 +14,10 @@ import resources
 import faststate
 import dynamic
 import geometry
+import geometry04
 import producer03
 import gpu03
+import gpu04
 import layout03
 
 root = Path(__file__).resolve().parents[1]
@@ -130,6 +132,7 @@ for path in runtime.glob("*/*"):
     text = optimize.runtime(sub, overlay(sub, text, edit, read), edit)
     text = resources.runtime(sub, text, edit)
     text = geometry.runtime(sub, text, edit)
+    text = geometry04.runtime(sub, text, edit)
     text = layout03.runtime(sub, text, edit)
     if sub == "kernel/threads.cpp":
         text = edit(text, "void NameHostThread(const char* name)", "void NameHostThread(const char* name, [[maybe_unused]] bool guest = false)")
@@ -180,6 +183,7 @@ for path in [host / name for name in switch_files.split()] + list((host / "compa
         text = edit(text, "host::OverlaysSecond(fps1, sum / n10);", 'if (overlay_at <= 5) LOGR("THPS4: %.2f presents/s, average %.2f", fps1, sum / n10);')
         text = dynamic.deko(text, edit)
         text = gpu03.deko(text, edit)
+        text = gpu04.deko(text, edit)
         # Failure erases tx and returns immediately. Successful creation
         # initializes it in place, so avoid a second map lookup.
         text = edit(text, "Tex& t = textures_[key];", "Tex& t = tx;")
@@ -218,7 +222,7 @@ text = edit(text, "fnr3-nx", "thps4-nx")
 text = edit(text, "bool g_core_layout = false;", "bool g_core_layout = true;")
 text = edit(text, '{"state_tracking", gpu::g_track_state}', '{"register_banks", true}')
 text = edit(text, "g_texture_check_frames = 8", "g_texture_check_frames = 1")
-text = edit(text, 'FNR3_NX_BUILD, FNR3_NX_STAMP', '"THPS4 NX 0.3", "Xbox 4928"')
+text = edit(text, 'FNR3_NX_BUILD, FNR3_NX_STAMP', '"THPS4 NX 0.4", "Xbox 4928"')
 text = edit(text, part(main, (164, 164)), '    gpu::g_track_state = false;  // The 4928 HLE writes state directly.\n')
 text = edit(text, 't["fps_cap"].value_or(s.fps_cap)', 'std::clamp<uint32_t>(t["fps_cap"].value_or(s.fps_cap), 1, 60)')
 text = edit(text, 't["render_percent"].value_or(s.render_percent)', 'std::clamp<uint32_t>(t["render_percent"].value_or(s.render_percent), 25, 100)')
@@ -254,7 +258,7 @@ hooks += part(game / "hooks.cpp", (4, 4), (16, 17), (25, 32), (107, 134), (716, 
 hooks += part(game / "bridge.cpp", (904, 907), (924, 951))
 hooks = edit(hooks, "once per system per frame, after the previous system's", "before system iteration. A previously completed")
 put("src/switch_prompts.h", read(Path("tools/switch_prompts.h")))
-put("src/hooks.cpp", resources.hooks(hooks, edit) + read(Path("tools/presentation.inc")))
+put("src/hooks.cpp", resources.hooks(hooks, edit) + read(Path("tools/presentation.inc")) + "\n" + read(Path("tools/point04.inc")))
 unit = "generated/x86_recomp.9.cpp"
 if (work / unit).is_file():
     put(unit, resources.guarded_insert(read(work / unit)))
@@ -298,6 +302,7 @@ common = host / "gfx_common.h"
 put("test/shader_source.inc", part(common, (127, 134), (143, 162), (199, 201), (289, 293), (328, 360)))
 put("test/post.inc", part(host / "deko.cpp", (76, 288)).replace("../third_party/smaa/", "smaa/"))
 test_vertex = read(work / "runtime/gpu/vertex.cpp")
+test_vertex = edit(test_vertex, "if (kRawVertices && g_native_polygons.load", "if (g_native_polygons.load")
 test_vertex = edit(test_vertex, "bool raw = kRawVertices &&", "bool raw = g_native_polygons.load() &&")
 test_vertex += """
 namespace gpu {

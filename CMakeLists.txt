@@ -43,7 +43,7 @@ target_compile_options(thps4 PRIVATE -fno-strict-aliasing -fsigned-char -ffp-con
 target_include_directories(thps4 PRIVATE ${HOST}/compat ${REF}/sdk/harness/compat ${HOST} ${GAME} ${SDK} ${GEN} ${CMAKE_CURRENT_BINARY_DIR} ${THIRD}/glslang ${SPVC} ${THIRD}/uam ${THIRD})
 target_include_directories(thps4 SYSTEM PRIVATE ${THIRD}/imgui)
 target_link_libraries(thps4 PRIVATE tomlplusplus::tomlplusplus glslang glslang-default-resource-limits uamlib spirv_cross_glsl deko3d -Wl,--start-group nx stdc++ m pthread -Wl,--end-group)
-nx_generate_nacp(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/thps4.nacp NAME "Tony Hawk's Pro Skater 4" AUTHOR "THPS4 NX" VERSION "0.3")
+nx_generate_nacp(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/thps4.nacp NAME "Tony Hawk's Pro Skater 4" AUTHOR "THPS4 NX" VERSION "0.4")
 # Provide an optional local, untracked 256x256 JPEG for both applications.
 set(THPS_ICON "${CMAKE_CURRENT_SOURCE_DIR}/out/icon.jpg" CACHE FILEPATH "Local hbmenu JPEG")
 set(thps_icon_args "")
@@ -54,5 +54,5 @@ nx_create_nro(thps4 NACP ${CMAKE_CURRENT_BINARY_DIR}/thps4.nacp ${thps_icon_args
 
 add_executable(thps4_forwarder tools/forwarder.c)
 target_link_libraries(thps4_forwarder PRIVATE nx)
-nx_generate_nacp(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/forwarder.nacp NAME "THPS4 - Launch" AUTHOR "THPS4 NX" VERSION "0.3")
+nx_generate_nacp(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/forwarder.nacp NAME "THPS4 - Launch" AUTHOR "THPS4 NX" VERSION "0.4")
 nx_create_nro(thps4_forwarder NACP ${CMAKE_CURRENT_BINARY_DIR}/forwarder.nacp ${thps_icon_args})

@@ -22,6 +22,9 @@ Running preparation again regenerates the files in `work/`.
 | [layout03.py](../tools/layout03.py) | Per-thread fixed function layout and per-draw input formats. |
 | [producer03.py](../tools/producer03.py) | Which state changes mark additional register blocks for comparison. |
 | [gpu03.py](../tools/gpu03.py) | Pipeline state reuse across texture, viewport and constant updates. |
+| [geometry04.py](../tools/geometry04.py) | Single-stream FVF capture and the 24-byte triangle strip layout. |
+| [point04.inc](../tools/point04.inc) | Native point transforms, original calculation order and exceptional cases. |
+| [gpu04.py](../tools/gpu04.py) | Fixed-function vertex selection and sampler reuse. |
 | [dynamic.py](../tools/dynamic.py) | Command invalidation and the separate [HUD viewport](../tools/hud.h). |
 | [presentation.inc](../tools/presentation.inc) | [Switch glyphs](../tools/switch_prompts.h), literal button names and host camera checks. |
 | [shadows.py](../tools/shadows.py) | How the renderer and test harness track the shadow map and receiving surface. |
@@ -74,6 +77,9 @@ py -3.12 -B tests/cores.py
 py -3.12 -B tests/gpu03.py
 py -3.12 -B tests/producer03.py
 py -3.12 -B tests/layout03.py
+py -3.12 -B tests/streams04.py
+py -3.12 -B tests/gpu04.py
+py -3.12 -B tests/point04.py
 py -3.12 -B tests/texture_samples.py
 ```
 
@@ -115,6 +121,12 @@ The threaded run records submitted state, quad and triangle data and shader inpu
 The CPU reference run saves images in `logs/reference01/cap/`. The two
 modes can advance at different speeds. Neither measures Switch frame time,
 hardware image quality or sound quality.
+
+The point test compiles the original translated routine from your private
+`work/generated/` directory and compares both its memory writes and CPU
+state with the native implementation. The stream test compares compact
+messages with a full sender, including transitions to multiple streams.
+Its timings are local microbenchmarks. They cannot predict a Switch frame rate.
 
 ### Check the Switch build
 
