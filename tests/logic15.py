@@ -1,10 +1,12 @@
 """Compare the complete translated triangle functions on Windows."""
 from pathlib import Path
+import os
 import subprocess
 import sys
 import tempfile
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+os.chdir(Path(__file__).resolve().parents[1])
+sys.path.insert(0, "tools")
 import logic15 as m
 
 root = Path("work/generated")
