@@ -22,11 +22,19 @@ struct DrawSampler {
 struct TitleWindow {
     uint64_t total = 0, peak = 0, state = 0, geometry = 0;
     unsigned frames = 0, late = 0;
-    void Frame(uint64_t ns) {
+    uint64_t draws = 0, capture = 0, late_draws = 0, late_capture = 0, late_total = 0;
+    void Frame(uint64_t ns, uint64_t calls, uint64_t capture_ns) {
+        draws += calls;
+        capture += capture_ns;
         ++frames;
         total += ns;
         if (ns > peak) peak = ns;
-        if (ns > 16666666u) ++late;
+        if (ns > 16666666u) {
+            ++late;
+            late_draws += calls;
+            late_capture += capture_ns;
+            late_total += ns;
+        }
     }
     void Sample(uint64_t state_ns, uint64_t through_copy_ns) {
         state += state_ns;

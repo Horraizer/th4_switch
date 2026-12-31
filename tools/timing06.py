@@ -18,8 +18,11 @@ def runtime(sub, text, edit):
     text = edit(text, "        bool copied = copy && CopyVertices(s, c);",
                 """        bool copied = copy && CopyVertices(s, c);
         if (sample) title_window_.Sample(state_ns, StampNs(t));""")
-    return edit(text, """        Wait(last_present_, WaitFor::Frame, nullptr);
-        last_present_ = id;""", """        if (have_start_) title_window_.Frame(StampNs(title_start_));
+    return edit(text, """        FlushPerf();
+        // the title records one frame while the one before it draws
+        Wait(last_present_, WaitFor::Frame, nullptr);
+        last_present_ = id;""", """        if (have_start_) title_window_.Frame(StampNs(title_start_), perf_draws_, perf_capture_ns_);
+        FlushPerf();
         Wait(last_present_, WaitFor::Frame, nullptr);
         last_present_ = id;
         if (!quad_frames_) {
@@ -30,6 +33,12 @@ def runtime(sub, text, edit):
                  "draw samples %llu, state %.0f ns, indices+vertices %.0f ns",
                  w.frames, double(w.total) / 1e6 / (w.frames ? w.frames : 1), double(w.peak) / 1e6,
                  w.late, (unsigned long long)count, w.state / divisor, w.geometry / divisor);
+            const double frames = w.frames ? w.frames : 1;
+            const double late = w.late ? w.late : 1;
+            LOGR("cpu: title mean %.0f draws, %.2f ms draw capture. Over budget %u frames: "
+                 "%.0f draws, %.2f ms draw capture, %.2f ms total per late frame",
+                 w.draws / frames, w.capture / frames / 1e6, w.late,
+                 w.late_draws / late, w.late_capture / late / 1e6, w.late_total / late / 1e6);
             title_window_ = {};
         }
         have_start_ = true;

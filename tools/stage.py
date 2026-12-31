@@ -25,7 +25,7 @@ def verify_metrics(data):
 
 def verify_nro(path):
     data = path.read_bytes()
-    check(b"THPS4 NX 0.6" in data and b"Switch button font active" in data, "0.6 presentation")
+    check(b"THPS4 NX 0.7" in data and b"Switch button font active" in data, "0.7 presentation")
     check(b"THPS4: shadow pass recorded" in data, "shadow path diagnostic")
     verify_metrics(data)
     check(b"silent mixer clock" in data, "optimized switch runtime")
@@ -42,7 +42,7 @@ def verify_nro(path):
     offset, size = struct.unpack_from("<QQ", data, end + 24)
     nacp = data[end+offset:end+offset+size]
     check(len(nacp) == size == 0x4000 and nacp == Path("build/nx/thps4.nacp").read_bytes(), "NACP record")
-    check(nacp.startswith(b"Tony Hawk's Pro Skater 4\0") and nacp[0x3060:].startswith(b"0.6\0"), "NACP identity")
+    check(nacp.startswith(b"Tony Hawk's Pro Skater 4\0") and nacp[0x3060:].startswith(b"0.7\0"), "NACP identity")
     elf = Path("build/nx/thps4.elf")
     with elf.open("rb") as f:
         header = f.read(20)

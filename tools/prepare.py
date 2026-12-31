@@ -24,6 +24,9 @@ import submit05
 import queue06
 import vertex06
 import timing06
+import gpu07
+import queue07
+import geometry07
 import layout03
 
 root = Path(__file__).resolve().parents[1]
@@ -156,7 +159,10 @@ for path in runtime.glob("*/*"):
     text = submit05.runtime(sub, text, edit)
     text = queue06.runtime(sub, text, edit)
     text = vertex06.runtime(sub, text, edit)
-    put("runtime/" + sub, timing06.runtime(sub, text, edit))
+    text = gpu07.runtime(sub, text, edit)
+    text = timing06.runtime(sub, text, edit)
+    text = queue07.runtime(sub, text, edit)
+    put("runtime/" + sub, geometry07.runtime(sub, text, edit))
 
 put("runtime/gpu/cpu06.h", read(Path("tools/cpu06.h")))
 
@@ -209,6 +215,7 @@ for path in [host / name for name in switch_files.split()] + list((host / "compa
         text = texture05.upload(text, edit)
         text = timing06.deko(text, edit)
         text = texture06.deko(text, edit)
+        text = gpu07.deko(text, edit)
     put("switch/" + path.relative_to(host).as_posix(), text)
 
 # Keep the regular 4-port libnx input route and vibration. No corner menu.
@@ -245,7 +252,7 @@ text = edit(text, "bool g_core_layout = false;", "bool g_core_layout = true;")
 text = texture06.settings(text, edit)
 text = edit(text, '{"state_tracking", gpu::g_track_state}', '{"register_banks", true}')
 text = edit(text, "g_texture_check_frames = 8", "g_texture_check_frames = 1")
-text = edit(text, 'FNR3_NX_BUILD, FNR3_NX_STAMP', '"THPS4 NX 0.6", "Xbox 4928"')
+text = edit(text, 'FNR3_NX_BUILD, FNR3_NX_STAMP', '"THPS4 NX 0.7", "Xbox 4928"')
 text = edit(text, part(main, (164, 164)), '    gpu::g_track_state = false;  // The 4928 HLE writes state directly.\n')
 text = edit(text, 't["fps_cap"].value_or(s.fps_cap)', 'std::clamp<uint32_t>(t["fps_cap"].value_or(s.fps_cap), 1, 60)')
 text = edit(text, 't["render_percent"].value_or(s.render_percent)', 'std::clamp<uint32_t>(t["render_percent"].value_or(s.render_percent), 25, 100)')
@@ -301,6 +308,19 @@ if (work / unit).is_file():
         text = edit(text, end, "thps_occ_hit:\n" + end)
     put(unit, full[:begin] + text + full[finish:])
     put("generated/occlusion05.inc", read(Path("tools/occlusion05.inc")))
+for number, name, label in (
+        (17, "sphere07", "\t// 0003C2E9 fld [esp+0x14]"),
+        (92, "matrix07", "loc_00126AED:")):
+    unit = f"generated/x86_recomp.{number}.cpp"
+    if (work / unit).is_file():
+        text = read(work / unit)
+        include = f'#include "{name}.inc"\n'
+        if include not in text:
+            text = edit(text, label, include + label)
+        if text.count(include + label) != 1:
+            raise ValueError("Unexpected math hook in " + unit)
+        put(unit, text)
+        put("generated/" + name + ".inc", read(Path("tools") / (name + ".inc")))
 put("src/game_info.cpp", """#include "app/app.h"
 
 #ifdef __SWITCH__

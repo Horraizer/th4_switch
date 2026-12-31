@@ -32,6 +32,11 @@ Running preparation again regenerates the files in `work/`.
 | [vertex06.py](../tools/vertex06.py) | Packed vertex snapshots and clearing active streams after replay. |
 | [texture06.py](../tools/texture06.py) | Bounded texture comparisons and full hash fallback. |
 | [timing06.py](../tools/timing06.py) | Sampling game and render thread costs with [cpu06.h](../tools/cpu06.h). |
+| [sphere07.inc](../tools/sphere07.inc) | Camera plane tests after the original point transform, including the equality cases. |
+| [matrix07.inc](../tools/matrix07.inc) | Matrix row products with the same pairwise addition order and x87 state. |
+| [geometry07.py](../tools/geometry07.py) | Simultaneous index capture and unsigned range calculation. |
+| [queue07.py](../tools/queue07.py) | Short and full resource records and fixed-size state comparisons. |
+| [gpu07.py](../tools/gpu07.py) | Direct texture format lookup and sampler reuse by mip count and clamp mode. |
 | [gpu04.py](../tools/gpu04.py) | Fixed-function vertex selection and sampler reuse. |
 | [dynamic.py](../tools/dynamic.py) | Command invalidation and the separate [HUD viewport](../tools/hud.h). |
 | [presentation.inc](../tools/presentation.inc) | [Switch glyphs](../tools/switch_prompts.h), literal button names and host camera checks. |
@@ -98,6 +103,10 @@ py -3.12 -B tests/queue06.py
 py -3.12 -B tests/vertex06.py
 py -3.12 -B tests/texture06.py
 py -3.12 -B tests/timing06.py
+py -3.12 -B tests/math07.py
+py -3.12 -B tests/geometry07.py
+py -3.12 -B tests/queue07.py
+py -3.12 -B tests/gpu07.py
 ```
 
 The Windows resource test injects allocation and thread startup failures and checks
@@ -180,6 +189,10 @@ placement, then compare frame pacing alongside draw counts.
   frame wait, including recording, other waits and scheduling delays.
   Each window covers 600 presents and omits the first missing interval.
   The budget is one frame at 60 Hz. State and geometry costs are samples.
+- `cpu: title mean` compares draw counts and draw capture time for all
+  measured frames against just those over budget in the same window.
+  Draw capture is part of the title time. Ignore the late averages if
+  the over-budget frame count is zero.
 - `cpu: screen acquire` separates screen and queue slot waits from sampled
   render work. Screen timings use milliseconds per frame. Draw timings
   use nanoseconds per sampled draw. The render window spans about ten
@@ -193,7 +206,11 @@ Both threads sample about one draw in 128. For a separate diagnostic run,
 `gpu_draw_times = true` times every draw on the render thread and adds
 overhead. The threads overlap, so adding their times would double-count
 part of the frame. The optional PC test `py -3.12 -B tests/vertex06.py --bench`
-compares capture and replay costs on the host CPU only.
+compares capture and replay costs on the host CPU only. Use
+`py -3.12 -B tests/math07.py --bench` to time the matrix and camera
+paths after checking equivalence. The geometry test exercises the Switch
+index loop with equivalent unsigned SSE operations on PC. A Switch run
+is still required to measure NEON performance.
 
 ### Check shaders
 

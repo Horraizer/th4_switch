@@ -12,8 +12,8 @@ assert 'render_sampler_.Next(gpu::g_gpu_draw_times)' in deko
 assert 'if (gpu::g_gpu_draw_times && timed_draws_slot_ < 0' in deko
 assert 't = profile ? TickNs() : 0' in deko
 assert 'if (!profile) return;' in deko
-assert q.index('title_window_.Frame(') < q.index('Wait(last_present_') < q.index('title_start_ = StampNow()')
-assert q.index('const uint64_t state_ns = sample ?') < q.index('CopyVertices(s, c)') < q.index('title_window_.Sample(')
+assert q.index('title_window_.Frame(StampNs(title_start_), perf_draws_, perf_capture_ns_)') < q.index('FlushPerf();') < q.index('Wait(last_present_') < q.index('title_start_ = StampNow()')
+assert q.index('const uint64_t state_ns = sample ?') < q.index('CaptureGeometry(s, c, indices, copy)') < q.index('title_window_.Sample(')
 # Stage exactly the diagnostics emitted by the prepared runtime.
 verify_metrics = runpy.run_path("tools/stage.py")["verify_metrics"]
 prepared = (deko + q).encode("ascii")
@@ -47,11 +47,15 @@ int main() {
     thps::TitleWindow w;
     w.Sample(250,280);
     w.Sample(155,154);
-    w.Frame(16666666);
-    w.Frame(16666667);
+    w.Frame(16666666, 21, 3000000);
+    assert(!w.late && !w.late_draws && !w.late_capture && !w.late_total);
+    w.Frame(16666667, 78, 5400000);
+    assert(w.draws==99 && w.capture==8400000 && w.late_draws==78);
+    assert(w.late_capture==5400000 && w.late_total==16666667);
     assert(w.frames==2 && w.late==1 && w.total==33333333 && w.peak==16666667);
     assert(w.state==405 && w.geometry==30);
     w={};
+    assert(!w.draws && !w.capture && !w.late_total && !w.late_draws && !w.late_capture);
     assert(!w.total && !w.peak && !w.late && !w.geometry && !w.frames && !w.state);
     std::puts("PASS draw sampling, wrap, full mode, budget, window resets");
 }
