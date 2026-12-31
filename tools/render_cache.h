@@ -41,8 +41,8 @@ bool NeedsUpload(Tex& t, bool same, uint64_t frame, uint64_t palette, uint64_t s
     return true;
 }
 
-// A hit skips only the shaders and immutable pipeline state. Vertex addresses,
-// uniforms, textures, viewport and scissor are still bound per draw.
+// This cache covers shaders and immutable pipeline state. Vertex addresses
+// are still bound per draw. Dynamic state has a separate validity flag.
 template<class Assembly>
 struct DrawBindings {
     uint64_t generation = 0;

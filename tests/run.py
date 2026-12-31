@@ -11,6 +11,7 @@ os.environ["PATH"] = "C:/Strawberry/c/bin;" + os.environ["PATH"]
 p = argparse.ArgumentParser()
 p.add_argument("tag")
 p.add_argument("--reference", action="store_true")
+p.add_argument("--standard", action="store_true", help="Use the original 4:3 camera")
 p.add_argument("--quick", action="store_true")
 p.add_argument("--verify-state", action="store_true", help="Verify threaded resources before every draw and clear")
 p.add_argument("--verify-quads", action="store_true", help="Compare full threaded quad input to the assembled results")
@@ -35,6 +36,10 @@ folder.mkdir()
 script = Path("tests/college.txt").read_bytes()
 (folder / "pad.txt").write_bytes(script)
 env = dict(os.environ, CAP="0", REF=("240" if args.verify_shadows else "480") if args.reference else "0", SCRIPT=str(folder / "pad.txt"))
+if args.standard:
+    env["THPS_STANDARD"] = "1"
+else:
+    env.pop("THPS_STANDARD", None)
 runtime = 30 if args.quick else 180
 frames = 90 if args.quick else 1960
 env['THPS_FRAME_TARGET'] = str(frames)
@@ -49,6 +54,15 @@ match = re.search("test result: ([0-9]+) presents", text)
 if "[error]" in text or not match or int(match.group(1)) < frames:
     sys.exit("Unexpected result. See " + str(folder))
 if not args.quick:
+    expected = "1.3333 fov 72.00" if args.standard else "1.7778 fov 88.18"
+    if "THPS4: fullscreen camera " + expected not in text:
+        sys.exit("Missing gameplay camera " + expected)
+    if "THPS4: Switch button font active" not in text:
+        sys.exit("No button font replacement")
+    for length in (2833, 3395, 14560, 7404, 25430, 20194):
+        if f"THPS4: Switch prompt table {length}\n" not in text:
+            sys.exit("Missing prompt table " + str(length))
+    print("Camera", expected, "and Switch font + six script tables verified")
     if "A=255" not in text or r"open d:\data\pre\schcol.prx" not in text.lower() or r"open d:\data\pre\schscn.prx" not in text.lower():
         sys.exit("Input or College evidence missing")
     if args.reference:
@@ -59,6 +73,10 @@ if not args.quick:
     elif len(list((folder / "hlsl").glob("*.hlsl"))) < 30:
         sys.exit("Insufficient samples")
 if args.verify_state:
+    banks = re.findall(r"verified register bytes: skipped (\d+) checked (\d+)", text)
+    if not banks or not all(int(x) > 0 and int(y) > 0 for x,y in banks):
+        sys.exit("Missing register bank validation")
+    print("Register bytes avoided in complete audit intervals", sum(int(x) for x,y in banks))
     rows = re.findall(r"verified headers: states (\d+), total (\d+), skipped (\d+)", text)
     periods = int(match.group(1)) // 600
     if periods < 3 or len(rows) < periods:

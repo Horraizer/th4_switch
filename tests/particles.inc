@@ -107,6 +107,7 @@ int CheckParticlePackets() {
             probe->vertices.clear();
             probe->ok = true;
             expected.clear();
+            gpu::TouchSimple(g_state, 0x304 / 4);
             g_state.simple[0x304 / 4] = 0;
         };
         g_state.vs_handle = 0x142;
@@ -144,9 +145,11 @@ int CheckParticlePackets() {
         packet(16); packet(17);
         check("copy_disabled", {4,4});
         gpu::g_draw_copy = true;
+        gpu::TouchSimple(g_state, gpu::kMCountEnable >> 2);
         g_state.simple[gpu::kMCountEnable >> 2] = 1;
         packet(18); packet(19);
         check("counting", {4,4});
+        gpu::TouchSimple(g_state, gpu::kMCountEnable >> 2);
         g_state.simple[gpu::kMCountEnable >> 2] = 0;
         for (uint32_t i = 1; i <= 1025; i++) packet(i);
         check("split_bound", threaded ? Words{4096,4} : Words(1025,4));
@@ -170,11 +173,26 @@ int CheckParticlePackets() {
         g_backend->ClearReport();
         packet(27);
         check("report_barrier", {4,4});
+        gpu::TouchVsc(g_state, 1);
         g_state.vsc[1][0] = 0;
         packet(28); send();
+        gpu::TouchVsc(g_state, 1);
         g_state.vsc[1][0] = 1;
         packet(29);
         check("constant_change", {4,4});
+        for (uint32_t i : {0u, 1023u, 1024u, 2047u}) {
+            packet(50); send();
+            WriteSimple(i, g_state.simple[i] ^ 1);
+            packet(51);
+            check("simple_boundary", {4,4});
+        }
+        for (uint32_t i : {0u, 31u, 32u, 191u}) {
+            packet(52); send();
+            gpu::TouchVsc(g_state, i);
+            g_state.vsc[i][3] += 2.f;
+            packet(53);
+            check("vsc_boundary", {4,4});
+        }
         packet(30);
         commands[2] = 0x40001818 | (12 << 18);
         commands.insert(commands.begin() + 15, commands[2]);

@@ -11,6 +11,9 @@ import deps
 import shadows
 import optimize
 import resources
+import faststate
+import dynamic
+import geometry
 
 root = Path(__file__).resolve().parents[1]
 os.chdir(root)
@@ -122,8 +125,11 @@ for path in runtime.glob("*/*"):
         text = edit(text, "    float4x4 wv;", "    float4 vattr[16];\n    float4x4 wv;")
         text = edit(text, part(path, (135, 135)), part(sdk / sub, (136, 136)))
     text = optimize.runtime(sub, overlay(sub, text, edit, read), edit)
-    put("runtime/" + sub, resources.runtime(sub, text, edit))
+    text = resources.runtime(sub, text, edit)
+    text = geometry.runtime(sub, text, edit)
+    put("runtime/" + sub, faststate.runtime(sub, text, edit))
 
+put("runtime/gpu/hud.h", read(Path("tools/hud.h")))
 put("switch/render_cache.h", read(Path("tools/render_cache.h")))
 put("switch/fps_toggle.h", read(Path("tools/fps_toggle.h")))
 put("runtime/gpu/depth_bias.h", read(Path("tools/depth_bias.h")))
@@ -137,6 +143,15 @@ for path in [host / name for name in switch_files.split()] + list((host / "compa
         text = optimize.audio(text, edit)
     if path.name == "gfx_common.h":
         text = optimize.gfx_common(text, edit)
+        # Let the compiler specialize 4- and 64-byte texture samples across
+        # the original TU boundary. Same pinned hash, byte offsets and seed.
+        alg = read(work / "runtime/gpu/shaders.cpp").split("uint64_t Hash(", 1)[1].split("\n}", 1)[0]
+        alg = "inline uint64_t TextureHash(" + alg + "\n}\n"
+        text = edit(text, "uint64_t MemSig(", alg + "\nuint64_t MemSig(")
+        text = edit(text, "sig = Hash(sample,", "sig = TextureHash(sample,")
+        text = edit(text, "sig = Hash(p + uint64_t(total - kBytes)", "sig = TextureHash(p + uint64_t(total - kBytes)")
+        text = edit(text, "Hash(&total, sizeof(total))", "TextureHash(&total, sizeof(total), 1469598103934665603ull)")
+        text = edit(text, "Hash(&total, sizeof(total), 0x5A3D)", "TextureHash(&total, sizeof(total), 0x5A3D)")
     if path.name == "ui.cpp":
         text = text.split("    io.BackendFlags |=")[0] + "}\n}  // namespace ui\n"
     if path.name == "deko.cpp":
@@ -150,6 +165,10 @@ for path in [host / name for name in switch_files.split()] + list((host / "compa
         text = edit(text, "FillSurfaceConstants(s, size, c);", "FillSurfaceConstants(s, size, c);\n        std::memcpy(c.vattr, s.vattr.data(), sizeof(c.vattr));")
         text = edit(text, "host::OverlaysFrame(swap_w_, swap_h_);", "")
         text = edit(text, "host::OverlaysSecond(fps1, sum / n10);", 'if (overlay_at <= 5) LOGR("THPS4: %.2f presents/s, average %.2f", fps1, sum / n10);')
+        text = dynamic.deko(text, edit)
+        # Failure erases tx and returns immediately. Successful creation
+        # initializes it in place, so avoid a second map lookup.
+        text = edit(text, "Tex& t = textures_[key];", "Tex& t = tx;")
     put("switch/" + path.relative_to(host).as_posix(), text)
 
 # Keep the regular 4-port libnx input route and vibration. No corner menu.
@@ -182,16 +201,15 @@ text += '            LOGR("app: output %s", docked ? "docked" : "handheld");\n'
 text += part(main, (654, 656), (659, 663))
 text += "\nvoid ExitGame(X86Context&, uint8_t*) { g_quit = true; }\n"
 text = edit(text, "fnr3-nx", "thps4-nx")
-text = edit(text, "g_wide = true;", "g_wide = false;")
-text = edit(text, 'std::string("16:9")', 'std::string("4:3")')
+text = edit(text, '{"state_tracking", gpu::g_track_state}', '{"register_banks", true}')
 text = edit(text, "g_texture_check_frames = 8", "g_texture_check_frames = 1")
-text = edit(text, 'FNR3_NX_BUILD, FNR3_NX_STAMP', '"THPS4 NX 0.1", "Xbox 4928"')
+text = edit(text, 'FNR3_NX_BUILD, FNR3_NX_STAMP', '"THPS4 NX 0.2", "Xbox 4928"')
 text = edit(text, part(main, (164, 164)), '    gpu::g_track_state = false;  // The 4928 HLE writes state directly.\n')
 text = edit(text, 't["fps_cap"].value_or(s.fps_cap)', 'std::clamp<uint32_t>(t["fps_cap"].value_or(s.fps_cap), 1, 60)')
 text = edit(text, 't["render_percent"].value_or(s.render_percent)', 'std::clamp<uint32_t>(t["render_percent"].value_or(s.render_percent), 25, 100)')
 text = edit(text, "host::OverlaysDocked(m == AppletOperationMode_Console)", "m == AppletOperationMode_Console")
 text = text.replace("30 frames a second", "60 frames a second")
-text = edit(text, "bool g_wide = false;", "bool g_show_fps = false;\nbool g_wide = false;")
+text = edit(text, "bool g_wide = true;", "bool g_show_fps = false;\nbool g_wide = true;")
 text = edit(text, "    toml::table t{{", '    toml::table t{{"show_fps", g_show_fps},\n                  {')
 text = edit(text, "    s.vsync = t[", '    g_show_fps = t["show_fps"].value_or(false);\n    s.vsync = t[')
 text = edit(text, part(main, (337, 350)), '    io.BackendPlatformName = "switch_libnx";\n    io.Fonts->AddFontDefault();\n')
@@ -219,7 +237,8 @@ hooks = '#include <atomic>\n'
 hooks += part(game / "hooks.cpp", (4, 4), (16, 17), (25, 32), (107, 134), (716, 722), (724, 726),
               (729, 744), (759, 759), (761, 763), (765, 767), (880, 932))
 hooks += part(game / "bridge.cpp", (904, 907), (924, 951))
-put("src/hooks.cpp", resources.hooks(hooks, edit))
+put("src/switch_prompts.h", read(Path("tools/switch_prompts.h")))
+put("src/hooks.cpp", resources.hooks(hooks, edit) + read(Path("tools/presentation.inc")))
 unit = "generated/x86_recomp.9.cpp"
 if (work / unit).is_file():
     put(unit, resources.guarded_insert(read(work / unit)))
@@ -278,7 +297,7 @@ test_device = edit(test_device, "constexpr bool kRenderThread = XBE_RENDER_THREA
 test_device = edit(test_device, "if (kRenderThread) g_backend =", "if (kRenderThread) gpu::g_draw_copy = true;\n        if (kRenderThread) g_backend =")
 put("test/d3d8.cpp", test_device + "\n" + read(Path("tests/particles.inc")))
 app = read(harness / "app_headless.cpp")
-app = edit(app, "bool Widescreen() { return true; }", "bool Widescreen() { return false; }\nstd::string SystemLanguage() { return \"en\"; }")
+app = edit(app, "bool Widescreen() { return true; }", "bool Widescreen() { return !std::getenv(\"THPS_STANDARD\"); }\nstd::string SystemLanguage() { return \"en\"; }")
 app = edit(app, "void Pace() {}", """void Pace() {
     using clock = std::chrono::steady_clock;
     static auto next = clock::now();
@@ -290,7 +309,15 @@ put("test/app_headless.cpp", app)
 
 # The stock CPU reference path decodes P8 with a null palette. Use the same
 # palette and palette cache key as the deko3d path for THPS4's menu and HUD.
-ref = read(harness / "reference_renderer.cpp")
+ref = '#include "gpu/hud.h"\n#include "app/app.h"\n' + read(harness / "reference_renderer.cpp")
+ref = edit(ref, "    std::vector<Shaded> verts(as.vertex_count);", """    const auto canvas = thps::Layout(float(gw), app::Widescreen(), gw, gh, s.vs_handle,
+                                     s.textures[0] != 0, mat.info[0].rect, false);
+    std::vector<Shaded> verts(as.vertex_count);""")
+ref = edit(ref, "o.pos = V(q[0], q[1],", "o.pos = V(canvas.Map(q[0], float(gw)), q[1],")
+ref = edit(ref, "        bottom = std::min(bottom, int(s.scissors[3]));\n    }", """        bottom = std::min(bottom, int(s.scissors[3]));
+    }
+    left = int(std::ceil(canvas.Map(float(left), float(gw)) - 0.5f));
+    right = int(std::ceil(canvas.Map(float(right), float(gw)) - 0.5f));""")
 ref = edit(ref, "std::shared_ptr<Image> FindImage(uint32_t header) {",
            part(common, (301, 316)) + "\nstd::shared_ptr<Image> FindImage(uint32_t header, const State& s, int stage) {")
 ref = edit(ref, "    if (auto it = g_images.find(key);",

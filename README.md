@@ -1,7 +1,7 @@
 # ![Tony Hawk's Pro Skater 4 for Nintendo Switch](art/switch.svg)
 
 <p align="center">
-  <a href="https://github.com/Horraizer/th4_switch/releases/tag/v0.1"><strong>Release 0.1</strong></a> &middot;
+  <a href="https://github.com/Horraizer/th4_switch/releases/tag/v0.2"><strong>Release 0.2</strong></a> &middot;
   <a href="docs/BUILD.md"><strong>Build guide</strong></a> &middot;
   <a href="#controls"><strong>Controls</strong></a> &middot;
   <a href="docs/DEVELOPMENT.md"><strong>Tests</strong></a>
@@ -22,14 +22,20 @@ version of **Tony Hawk's Pro Skater 4** into C++ and renders it with
 
 ## Status
 
-The target is **60 FPS** with VSync at the original **4:3** aspect ratio.
-Switch frame rates are unverified.
+The target is **60 FPS at stock clocks** with VSync. Version 0.2 uses
+the Xbox widescreen camera and fits the HUD to its original proportions.
+Choose `16:9` (default) or `4:3` in [settings](thps4-settings.toml).
+
+For an existing SD install, use the [small update](docs/BUILD.md#updating).
+The renderer reuses unchanged draw state and geometry and keeps the
+original view distance. Stock-clock performance still needs a hardware run.
 
 | Area | Coverage |
 | --- | --- |
 | Build | Windows builds the Switch program and verifies the SD folder. |
 | College | The PC replay checks input, draw order and projected shadows. |
-| Switch | Graphics, audio, saves and full progression need hardware tests. |
+| Levels | The PC tour loaded nine levels. Full progression still needs playtesting. |
+| Switch | The original build ran on hardware. Verify 0.2 performance and effects on the console. |
 | Network | Online play and System Link are outside this release. |
 
 ## Controls
@@ -38,12 +44,15 @@ Press both sticks together (<kbd>L3</kbd> + <kbd>R3</kbd>) on controller 1
 to show or hide FPS. Release both before toggling again. The shortcut
 does not change your startup setting.
 
-On paired Joy-Cons or a Pro Controller, match the Xbox prompt by position.
-For Xbox <kbd>A</kbd>, press Switch <kbd>B</kbd>.
+Follow the on-screen Switch buttons on paired Joy-Cons or a Pro Controller.
+The bottom button is <kbd>B</kbd> for ollies and menu confirmation.
+The right button is <kbd>A</kbd> for grabs and talking to characters.
+Physical bindings are unchanged. The old Xbox names below are for
+reference when using a guide.
 
 ![Xbox A, B, X and Y correspond to Switch B, A, Y and X](art/buttons.svg)
 
-| Xbox prompt | Switch button |
+| Original Xbox control | Switch button |
 | --- | --- |
 | Start / Back | <kbd>+</kbd> / <kbd>-</kbd> |
 | White / Black | <kbd>L</kbd> / <kbd>R</kbd> |

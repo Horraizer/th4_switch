@@ -118,8 +118,34 @@ sdmc:/switch/thps4-nx/
 
 Hold <kbd>R</kbd> while opening an installed title to launch hbmenu with
 full memory, then select **THPS4**. Album applet mode is rejected.
-The game displays Xbox prompts. Use the [button map](../README.md#controls)
-to find the corresponding Switch buttons.
+Follow the [Switch prompts](../README.md#controls) for paired Joy-Cons
+and the Pro Controller. The game patches the supported English button
+font and menu strings in memory. Original artwork and movies remain intact.
+
+## Updating
+
+If you already have the game on your SD card, leave `game/` and `hdd/` in
+place. After a new build, create a local ZIP with just the executable,
+settings and optionally the compiled [shader cache](DEVELOPMENT.md#check-shaders).
+
+```powershell
+py -3.12 -B tools/update.py update02 --cache logs/cache01/shadercache
+py -3.12 -B tools/update.py update02 --cache logs/cache01/shadercache --check
+```
+
+Omit `--cache` in both commands for a smaller update. Extract `out/update02.zip`
+at the SD root. Keep any additional shaders on the card. If you customized
+your settings, preserve your file and set `aspect = "16:9"` there instead
+of overwriting it. Restart the game to apply the setting. Copying only the
+NRO keeps the old aspect setting.
+
+For a custom hbmenu icon, put your own square 256x256 JPEG at `out/icon.jpg`
+before running `tools/build.py`. Both NROs use that image. The optional
+`build/nx/thps4_forwarder.nro` is an hbmenu shortcut to
+`sdmc:/switch/thps4-nx/THPS4.nro`. Install the shortcut separately, for
+example at `sdmc:/switch/THPS4-Launch.nro`, and launch in application mode.
+Keep the actual game executable at its original path. The shortcut requires
+a loader with next-load support and does not install a HOME Menu tile.
 
 ## Diagnostics
 

@@ -16,6 +16,10 @@ Running preparation again regenerates the files in `work/`.
 | [resources.py](../tools/resources.py) | Guest allocation errors, thread startup, sound buffers and target retirement. |
 | [particles.py](../tools/particles.py) | How the command reader recognizes complete quad lists and resumes after other packets. |
 | [optimize.py](../tools/optimize.py) | State submission, deko3d bindings, file caching, controller polling and audio fallback. |
+| [faststate.py](../tools/faststate.py) | Register write coverage and the full-state verification path. |
+| [geometry.py](../tools/geometry.py) | Index ranges on immutable snapshots and byte-checked reuse within one batch. |
+| [dynamic.py](../tools/dynamic.py) | Command invalidation and the separate [HUD viewport](../tools/hud.h). |
+| [presentation.inc](../tools/presentation.inc) | [Switch glyphs](../tools/switch_prompts.h), literal button names and host camera checks. |
 | [shadows.py](../tools/shadows.py) | How the renderer and test harness track the shadow map and receiving surface. |
 
 ### Follow a draw
@@ -56,6 +60,11 @@ $env:PATH = "C:/Strawberry/c/bin;" + $env:PATH
 py -3.12 -B tools/build.py --test-build --jobs 6
 py -3.12 -B tests/resource_checks.py
 py -3.12 -B tests/identity.py identity01
+py -3.12 -B tests/presentation.py
+py -3.12 -B tests/forwarder.py
+py -3.12 -B tests/dynamic.py
+py -3.12 -B tests/geometry.py
+py -3.12 -B tests/texture_samples.py
 ```
 
 The Windows resource test injects allocation and thread startup failures and checks
@@ -88,9 +97,10 @@ compare the resource contents seen on both sides of the render queue.
 ```powershell
 py -3.12 -B tests/run.py college01 --verify-state --verify-quads --verify-shadows
 py -3.12 -B tests/run.py reference01 --reference --verify-shadows
+py -3.12 -B tests/run.py standard01 --standard --reference --verify-shadows
 ```
 
-Both runs use [the same controller script](../tests/college.txt).
+All three runs use [the same controller script](../tests/college.txt).
 The threaded run records the submitted state, quad data and shader inputs.
 The CPU reference run saves images in `logs/reference01/cap/`. The two
 modes can advance at different speeds. Neither measures Switch frame time,
@@ -104,6 +114,9 @@ py -3.12 -B tools/stage.py --name cached01 --cache logs/cache01/shadercache
 py -3.12 -B tools/stage.py --check --name cached01 --cache logs/cache01/shadercache
 ```
 
+To include brief transitions in the cache, set `$env:THPS_ALL_DRAWS = "1"`
+before a threaded run and clear it afterwards with
+`Remove-Item Env:THPS_ALL_DRAWS`. This increases work only on the PC.
 The shader check compiles the samples from the threaded run. Staging
 copies those results into a new local SD folder. Other levels or effects
 can still require first-use compilation. Keep the generated cache private.

@@ -42,7 +42,8 @@ inline void Observe(const State& s, uint32_t prim, uint32_t start, uint32_t coun
     // Sample representative draws with ordinary guest textures. Render-target
     // aliases, physical formats, blending and scanout require a Switch.
     if (!gpu::g_native_polygons.load()) return;
-    if (harness::g_frames > 24 && harness::g_frames % 15) return;
+    static const bool dense = std::getenv("THPS_ALL_DRAWS") != nullptr;
+    if (!dense && harness::g_frames > 24 && harness::g_frames % 15) return;
     static std::unordered_set<uint64_t> vertex, pixel;
     static Assembled a;
     if (!Assemble(s, prim, start, count, indices, a)) return;
