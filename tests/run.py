@@ -13,6 +13,7 @@ p.add_argument("tag")
 p.add_argument("--reference", action="store_true")
 p.add_argument("--standard", action="store_true", help="Use the original 4:3 camera")
 p.add_argument("--quick", action="store_true")
+p.add_argument("--sweep", action="store_true", help="Take the early-turn route through all nine parks")
 p.add_argument("--extended", action="store_true", help="Longer nine-park route with alternate turns")
 p.add_argument("--all-levels", action="store_true", help="Play a single continuous nine-level route")
 p.add_argument("--san-francisco", action="store_true", help="Take the city route on a fresh profile")
@@ -20,6 +21,10 @@ p.add_argument("--verify-state", action="store_true", help="Verify threaded reso
 p.add_argument("--verify-quads", action="store_true", help="Compare full threaded quad and triangle input to the assembled results")
 p.add_argument("--verify-shadows", action="store_true", help="Check the projected shadow on the selected route")
 args = p.parse_args()
+if args.sweep:
+    if args.extended:
+        p.error("Choose either --sweep or --extended")
+    args.extended = True
 if args.extended:
     if args.all_levels:
         p.error("Choose either --extended or --all-levels")
@@ -47,7 +52,10 @@ folder = (Path("logs") / args.tag).resolve()
 folder.mkdir()
 level = "sf2" if args.san_francisco else "sch"
 script = Path("tests/tour11.txt" if args.all_levels else "tests/san_francisco.txt" if args.san_francisco else "tests/college.txt").read_bytes()
-if args.extended:
+if args.sweep:
+    import late13
+    script = late13.script()
+elif args.extended:
     import long12
     script = long12.script()
 (folder / "pad.txt").write_bytes(script)

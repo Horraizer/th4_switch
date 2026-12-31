@@ -1,4 +1,5 @@
 #pragma once
+#include "gpu/equal13.h"
 
 #include <cstdint>
 #include <cstring>

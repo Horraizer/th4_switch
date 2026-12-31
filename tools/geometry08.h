@@ -1,4 +1,5 @@
 #pragma once
+#include "equal13.h"
 #include <atomic>
 #include <cstdint>
 #include <cstring>
@@ -103,7 +104,7 @@ public:
             // Guest addresses can be recycled or edited without a lock.
             // A changed range uses the original batch path for this draw.
             if (slot->from != from || slot->size != key ||
-                std::memcmp(store_->bytes + slot->at, src, size)) return false;
+                !SnapshotEqual(store_->bytes + slot->at, src, size)) return false;
             if (indices) index_reused += size;
             else reused += size;
         } else {

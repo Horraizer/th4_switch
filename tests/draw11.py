@@ -33,6 +33,7 @@ int restore() {
 """ + restore + constant + "}\n"
 
 
+draw_words = part(d, '// The 4928 draw entries', 'HLE_STDCALL(D3DDevice_SetStreamSource,')
 cpp = r"""
 #include "gpu/state.h"
 #include <algorithm>
@@ -48,7 +49,8 @@ cpp = r"""
 std::recursive_mutex g_lock;
 uint8_t banks[2][2048]{};
 void* HostPtr(uint32_t va) { return banks[(va >> 26) & 1] + (va & 1023); }
-""" + impl("prior", ref, "refs/fnr/sdk/runtime") + impl("gpu", d, "work/runtime") + r"""
+namespace kernel { struct Args; }
+""" + draw_words + impl("prior", ref, "refs/fnr/sdk/runtime") + impl("gpu", d, "work/runtime") + r"""
 unsigned g_walk = 16, cursor = 16, walks = 0, synced = 0, draws = 0;
 constexpr int kDevPush = 1;
 uint32_t Dev(int) { return cursor; }

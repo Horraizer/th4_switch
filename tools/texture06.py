@@ -20,7 +20,7 @@ struct WholeChecks {
             return Hash(p, n, seed);
         }
         if (m.size && (m.size != n || end - m.pos > cap ||
-                       std::memcmp(bytes + (m.pos % cap), p, n))) {
+                       !thps::SnapshotEqual(bytes + (m.pos % cap), p, n))) {
             m.size = 0;
             m.retry = 7;
             return Hash(p, n, seed);

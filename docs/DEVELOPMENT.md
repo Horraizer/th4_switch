@@ -127,6 +127,12 @@ py -3.12 -B tests/geometry12.py
 py -3.12 -B tests/gpu12.py
 py -3.12 -B tests/long12.py
 py -3.12 -B tests/queue12.py
+py -3.12 -B tests/draw13.py
+py -3.12 -B tests/equal13.py
+py -3.12 -B tests/geometry13.py
+py -3.12 -B tests/gpu13.py
+py -3.12 -B tests/late13.py
+py -3.12 -B tests/queue13.py
 py -3.12 -B tests/queue07.py
 py -3.12 -B tests/gpu07.py
 ```
@@ -328,6 +334,29 @@ boundaries. The dispatch test checks empty and populated continuation
 tables. The GPU and queue tests compare state changes, delta packets and
 cache invalidation. Benchmark timings printed by these host checks only
 describe the local compiler and machine.
+
+### Early turns and busy views in 0.13
+
+```powershell
+py -3.12 -B tests/run.py turn13 --sweep --verify-state --verify-quads --verify-shadows
+py -3.12 -B tests/run.py images13 --sweep --reference --verify-shadows
+```
+
+The third route changes the first turn on each level and makes several
+direction changes while charging jumps. It uses the same menu sequence,
+archive read checks and 1020-frame interval per park as --extended.
+For each route, subtract consecutive draw totals 60 frames apart inside
+each active interval. Record the highest value and the frame where it
+started. Compare Alcatraz and the later levels individually. A different
+camera angle or collision can change the workload even with the same
+inputs. A draw count alone cannot establish a performance improvement.
+
+The new probes check split argument reads, full snapshot equality, sphere
+transforms, texture replay and the lifetime of constant uploads. The CPU
+upload pointer is reused only for cached memory within one slot generation.
+Use the [diagnostics](BUILD.md#diagnostics) on a stock Switch to check
+the frame graph at busy corners. Capture both logs after a warm run and
+note the park and nearby landmark when reporting a slowdown.
 
 ### Check shaders
 

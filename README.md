@@ -1,7 +1,7 @@
 # ![Tony Hawk's Pro Skater 4 for Nintendo Switch](art/switch.svg)
 
 <p align="center">
-  <a href="https://github.com/Horraizer/th4_switch/releases/tag/v0.12"><strong>Release 0.12</strong></a> &middot;
+  <a href="https://github.com/Horraizer/th4_switch/releases/tag/v0.13"><strong>Release 0.13</strong></a> &middot;
   <a href="docs/BUILD.md"><strong>Build guide</strong></a> &middot;
   <a href="#controls"><strong>Controls</strong></a> &middot;
   <a href="docs/DEVELOPMENT.md"><strong>Tests</strong></a>
@@ -28,9 +28,11 @@ Choose `16:9` (default) or `4:3` in [settings](thps4-settings.toml).
 
 For an existing SD install, use the [small update](docs/BUILD.md#updating).
 The renderer reuses unchanged draw state and geometry and keeps the
-original view distance. Version 0.12 reduces CPU work in material and particle
-processing, texture binding, command dispatch and render state updates.
-A second Free Skate route checks all nine levels. With 0.11 installed, replace
+original view distance. Version 0.13 reduces CPU work on busy park views.
+The game thread groups draw arguments, specializes the common sphere
+transform and sends fewer texture records. Both threads compare complete
+snapshots in larger blocks. The renderer reuses cached uniform uploads.
+A third route tests earlier turns in all nine parks. With 0.12 installed, replace
 only `THPS4.nro`. Keep the settings and shader cache on your SD card.
 
 Earlier versions optimized the camera visibility and
@@ -46,7 +48,7 @@ on a PC and what still needs a Switch.
 | Build | Windows builds the Switch program and verifies the SD folder. |
 | College | The PC replay checks input, draw order and projected shadows. |
 | Levels | The PC tour checks all nine Free Skate levels. Full progression still needs playtesting. |
-| Switch | 0.7 ran on hardware at stock clocks. 0.12 still needs hardware measurements. |
+| Switch | 0.7 ran on hardware at stock clocks. 0.13 still needs hardware measurements. |
 | Network | Online play and System Link are outside this release. |
 
 ## Controls

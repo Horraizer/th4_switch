@@ -26,7 +26,7 @@ def verify_forwarder(nro, shortcut):
     icon, nacp = assets(shortcut)
     check(icon == image and icon.startswith(b"\xff\xd8"), "matching local JPEG icons")
     check(len(nacp) == 0x4000 and nacp.startswith(b"THPS4 - Launch\0") and
-          nacp[0x3060:].startswith(b"0.12\0"), "shortcut NACP")
+          nacp[0x3060:].startswith(b"0.13\0"), "shortcut NACP")
     payload = shortcut.read_bytes()
     check(b"sdmc:/switch/thps4-nx/THPS4.nro\0" in payload and
           b"THPS4: shadow pass recorded" not in payload, "hbmenu shortcut target")
