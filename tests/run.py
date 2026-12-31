@@ -165,11 +165,16 @@ if args.verify_quads:
     total = calls = volume = 0
     for i in range(periods):
         n, merged, size = map(int, submitted[i])
-        if not 0 < merged < n or size == 0 or (n, n-merged, size) != tuple(map(int, verified[i])):
+        # Coasting through a full revert interval can leave only disjoint
+        # lists. Keep all byte/count checks, and require merges on the tour.
+        minimum = 0 if args.revert_tour else 1
+        if not minimum <= merged < n or size == 0 or (n, n-merged, size) != tuple(map(int, verified[i])):
             sys.exit("Quad check failed in period " + str(i+1))
         total += n
         calls += n - merged
         volume += size
+    if total <= calls:
+        sys.exit("No verified list merges on the route")
     print("Quad check", periods * 600, "frames,", total, "lists,", calls, "draws,", volume, "bytes")
 if args.verify_shadows:
     if args.reference:
