@@ -14,8 +14,14 @@ root = Path("work/generated")
 current = geometry13.body((root / "x86_recomp.17.cpp").read_text("ascii"))
 prior = p.original(current)
 assert prior != current == p.overlay(prior, str.replace) == p.overlay(current, str.replace)
+legacy = p.overlay(prior, str.replace, legacy=True)
+assert prior != legacy != current and p.overlay(legacy, str.replace) == current
+unit = (root / "x86_recomp.17.cpp").read_text("ascii")
+assert geometry13.overlay(unit.replace(current, legacy), str.replace) == unit
 for bad in (prior + " ", current.replace(p.TAIL, ""), current.replace("frame + 52", "frame + 48"),
-            current.replace("!ctx.top", "ctx.top", 1)):
+            current.replace("!ctx.top", "ctx.top", 1),
+            current.replace("Pair20 a{st7,", "Pair20 a{st6,"),
+            current.replace("regular25:", "changed25:")):
     try:
         p.overlay(bad, str.replace)
     except ValueError:
@@ -32,11 +38,16 @@ cpp = r"""
 #include <chrono>
 #include <cstdio>
 #include <vector>
-static unsigned hits;
+static unsigned hits, depths[8];
 """ + point + Path("tools/point04.inc").read_text("ascii")
+assert current.count("const unsigned top = ctx.top & 7;") == 1
+counted = current.replace("float radius23;", "++hits; float radius23;").replace(
+    "const unsigned top = ctx.top & 7;", "const unsigned top = ctx.top & 7; ++depths[top];")
+cpp += "#define THPS_REFERENCE_SPHERE25\n" + current.replace("__imp__sub_0003C290", "before25")
+cpp += "#undef THPS_REFERENCE_SPHERE25\n"
 for name, text in (("before23", prior), ("after23", current),
                    ("scalar23", prior.replace('#include "sphere07.inc"', "")),
-                   ("count23", current.replace("float radius23;", "++hits; float radius23;"))):
+                   ("count23", counted)):
     cpp += text.replace("__imp__sub_0003C290", name)
 cpp += r"""
 constexpr uint32_t m=0x25bae8, world=0x2699e8, dist=0x2699f0, edge=1u<<26;
@@ -99,6 +110,8 @@ static void verify(){
         }
     }
     assert(hits>4000);
+    for(unsigned i=1; i<8; ++i)assert(depths[i]);
+    assert(!depths[0]);
     std::printf("PASS 32768 scene23 CPU and memory triples, %u primary projections\n",hits);
 }
 int main(){
@@ -107,14 +120,14 @@ int main(){
     auto* base=data.data();
     setup(base);
     X86_MEM32(2052)=64; X86_MEMF32(2056)=2;
-    for(unsigned top:{0u,1u,2u}){
+    for(unsigned top:{0u,1u,2u,3u,4u,5u,6u,7u}){
         double t[2][11],ratios[11];
         for(int r=0;r<11;r++){
             uint64_t sums[2]{};
             for(int j=0;j<2;j++){
                 int side=(r+j)&1;
                 X86Context ctx{};ctx.fcw=895;ctx.top=top;
-                auto fn=side?after23:before23;
+                auto fn=side?after23:before25;
                 auto start=std::chrono::steady_clock::now();
                 constexpr int count=400000;
                 for(int i=0;i<count;i++){
@@ -133,7 +146,7 @@ int main(){
         }
         for(auto& row:t)std::sort(row,row+11);
         std::sort(ratios,ratios+11);
-        std::printf("TOP %u ns/sphere %.2f -> %.2f paired %.3f\n",top,t[0][5],t[1][5],ratios[5]);
+        std::printf("TOP %u ns/sphere 0.24 to 0.25 %.2f -> %.2f paired %.3f\n",top,t[0][5],t[1][5],ratios[5]);
     }
 }
 """

@@ -340,6 +340,27 @@ tables. The GPU and queue tests compare state changes, delta packets and
 cache invalidation. Benchmark timings printed by these host checks only
 describe the local compiler and machine.
 
+### Check CPU work in 0.25
+
+After preparing the source, run the following probes from the project root.
+
+```powershell
+py -3.12 -B tests/scene23.py
+py -3.12 -B tests/mesh25.py
+py -3.12 -B tests/queue25.py
+py -3.12 -B tests/deko25.py
+```
+
+The sphere probe compares registers and guest memory across all eight x87
+stack positions. The TOP=0 path retains its fixed offsets. Other positions
+can reuse the rounded projection and write the final stack slots once.
+The mesh probe replays matching live buffers and checks mutations. The
+queue probe checks overlapping updates and command boundaries. The deko3d
+probe compares constant bytes across changes to texture coordinates,
+camera, viewport, shader type and scratch storage. Timings refer to each
+isolated host workload. Use the park routes below to exercise real draws
+and the [CPU report](CPU.md) for measurements on a Switch.
+
 ### Check dense scenes across all parks
 
 Run both direct routes for any park. Use a different output tag for each

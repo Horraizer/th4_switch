@@ -3,7 +3,7 @@
 The default THPS_PGO=off build remains the release baseline. Use only a
 private prepared checkout, devkitA64 16.1.0, MSYS Ninja and Release flags.
 Run py -3.12 -B tests/pgo19.py from the root first. Start a fresh session
-for 0.24. The generated units build from work/packed21 and the
+for 0.25. The generated units build from work/packed21 and the
 profile identity includes the guest entry header. In MSYS Bash run
 
     export DEVKITPRO=/opt/devkitpro

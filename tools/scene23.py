@@ -18,7 +18,7 @@ def original(body):
     return a + b.split(TAIL)[1]
 
 
-def overlay(body, edit):
+def overlay(body, edit, *, legacy=False):
     raw = original(body)
     gate = Path(__file__).with_name("sphere07.inc").read_text("ascii")
     point = Path(__file__).with_name("sphere20.inc").read_text("ascii")
@@ -48,7 +48,10 @@ def overlay(body, edit):
     # post-transform state. No gate store precedes a slow branch.
     planes = edit(planes, "goto thps_sphere_slow;", "goto projected13;")
     extra = HEAD + fast + planes + "\n    }\n" + TAIL
+    previous = raw[:start] + extra + raw[start:]
+    import sphere25
+    extra = HEAD + sphere25.fused(fast + planes + "\n    }\n", point) + TAIL
     out = raw[:start] + extra + raw[start:]
-    if body not in (raw, out):
+    if body not in (raw, previous, out):
         raise ValueError("Changed scene23 implementation")
-    return out
+    return previous if legacy else out

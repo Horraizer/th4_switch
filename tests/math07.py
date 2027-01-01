@@ -15,6 +15,9 @@ def function(unit, code):
 
 
 source = r"""
+// Exercise sphere07.inc on both ordinary and world-transformed points.
+// tests/scene23.py separately compares the combined projection gates.
+#define THPS_REFERENCE_SCENE23
 #include "cpu/x86_ops.h"
 #include <array>
 #include <vector>
