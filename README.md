@@ -30,12 +30,14 @@ For an existing SD install, use the [small update](docs/BUILD.md#updating).
 The renderer reuses unchanged draw state and geometry and keeps the
 original view distance. Version 0.20 reduces repeated work in scene traversal,
 visibility checks and projected geometry. The renderer checks texture
-coordinates in groups and compares complete texture and vertex data.
-The [CPU report](docs/CPU.md) can compare time before and after ZR.
+coordinates in groups and speeds up comparisons of static geometry and
+eligible texture snapshots. Larger textures retain their existing checks.
+The [CPU report](docs/CPU.md) compares samples before and after ZR.
 
 With 0.19 installed, replace only `THPS4.nro`. Keep your shader cache and
-settings. If you enabled sampling, set `profile = false` for normal play. Press L3 + R3 twice from startup, releasing both sticks
-between presses, to see the frame graph.
+settings. If you enabled sampling, set `profile = false` for normal play.
+Press L3 + R3 twice from startup, releasing both sticks between presses,
+to see the frame graph.
 
 Earlier versions optimized the camera visibility and
 matrix calculations used in busy scenes. The game thread finds the
