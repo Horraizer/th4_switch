@@ -55,7 +55,27 @@ def overlay(text, edit):
     first, resume = "\t// 001269B3 ", "\t// 00126A2B "
     new = edit(old, first, HEAD + fast + TAIL + first)
     new = edit(new, resume, HEAD + "projected15:\n" + TAIL + resume)
+    previous = edit(raw, old, new)
+    # The stance projection loop calls this three times per triangle.
+    # XYZ and W have separate destinations. Do not merge the stores,
+    # lose their overlap order or bypass the precision-24 fallback.
+    pair = """#if defined(__GNUC__) && !defined(THPS_REFERENCE_SPHERE20)
+    if (ctx.fcw & 0x300) {
+        float xyzw20[4];
+        const bool ok20 = [&] {
+#include "sphere20.inc"
+        }();
+        if (ok20) {
+            std::memcpy(base + thps_va(dst), xyzw20, 12);
+            X86_MEMF32(ctx.ebp - 4u) = xyzw20[3];
+            goto projected15;
+        }
+    } else
+#endif
+"""
+    mark = "    if ((ctx.fcw & 0x300) ? project15"
+    new = edit(new, mark, pair + mark)
     out = edit(raw, old, new)
-    if text != raw and text != out:
+    if text not in (raw, previous, out):
         raise ValueError("Modified projection overlay")
     return out

@@ -64,7 +64,23 @@ def overlay(text, edit):
     resume = '#include "sphere07.inc"\n'
     new = edit(old, entry, HEAD + fast + TAIL + entry)
     new = edit(new, resume, HEAD + "projected13:\n" + TAIL + resume)
+    previous = edit(raw, old, new)
+    pair = """#if defined(__GNUC__) && !defined(THPS_REFERENCE_SPHERE20)
+    float xyzw20[4];
+    const bool ok20 = [&] {
+#include "sphere20.inc"
+    }();
+    if (!ok20) [[unlikely]] {
+        sub_0012628D(ctx, base);
+        goto projected13;
+    }
+    std::memcpy(frame + 28, xyzw20, sizeof(xyzw20));
+    ctx.ecx = dst;
+    ctx.edx = mat;
+#else
+"""
+    new = edit(new, math, pair + math + "#endif\n")
     result = edit(raw, old, new)
-    if text != raw and text != result:
+    if text not in (raw, previous, result):
         raise ValueError("Modified geometry13 overlay")
     return result

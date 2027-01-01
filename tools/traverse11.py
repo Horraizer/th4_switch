@@ -53,7 +53,35 @@ def overlay(text, edit):
 """
         guard = scene17.overlay(guard, 1)
         fast = edit(fast, block, guard + plain + "    } else {\n" + block + "    }\n")
+    # The two hot loops arrive from signed index/count compares. On
+    # entry cb is zero. On a back edge it is the captured end index.
+    # Limit each look-ahead to this list and the same mapped page.
+    # Never consume a prediction as guest state: calls can change the
+    # list itself, a pointer, or any of the pointed-to flags.
+    previous = fast
+    for pc, reg in (("0003CF78", "ebx"), ("0003D193", "ebp")):
+        start = fast.index(f"\t// {pc} mov esi, [ecx+{reg}*4]")
+        pos = fast.index("\n", fast.index("\n", start) + 1) + 1
+        hint = """#if defined(__GNUC__) && !defined(THPS_REFERENCE_HINT20)
+    {
+        const uint32_t index20 = ctx.REG;
+        const uint32_t slot20 = ctx.ecx + 4u * index20;
+        if (cb >= 512u && (index20 & 3u) == 1u && index20 < 0x7ffffff9u &&
+            index20 + 6u < cb && (slot20 & 4095u) <= 4096u - 28u) {
+            uint32_t next20[4];
+            std::memcpy(next20, base + thps_va(slot20) + 12u, sizeof(next20));
+            const auto addr20 = reinterpret_cast<uintptr_t>(base);
+#pragma GCC unroll 4
+            for (auto node : next20) {
+                __builtin_prefetch(reinterpret_cast<const void*>(addr20 + thps_va(node + 16u)), 0, 3);
+                __builtin_prefetch(reinterpret_cast<const void*>(addr20 + thps_va(node + 108u)), 0, 3);
+            }
+        }
+    }
+#endif
+""".replace("ctx.REG", "ctx." + reg)
+        fast = fast[:pos] + hint + fast[pos:]
     result = edit(raw, body, HEAD + body + MID + fast + TAIL)
-    if text != raw and text != result:
+    if text not in (raw, result, edit(raw, body, HEAD + body + MID + previous + TAIL)):
         raise ValueError("Modified traversal overlay")
     return result

@@ -63,6 +63,8 @@ import state19
 import hybrid19
 import queue17
 import gpu17
+import queue20
+import gpu20
 import gpu15
 import logic15
 import layout03
@@ -223,6 +225,7 @@ for path in runtime.glob("*/*"):
     text = pair17.runtime(sub, text, edit)
     text = movie18.runtime(sub, text, edit)
     text = queue17.runtime(sub, text, edit)
+    text = queue20.runtime(sub, text, edit)
     text = lock19.runtime(sub, text, edit)
     text = state19.runtime(sub, text, edit)
     text = hybrid19.runtime(sub, text, edit)
@@ -304,6 +307,7 @@ for path in [host / name for name in switch_files.split()] + list((host / "compa
         text = stages14.deko(text, edit)
         text = gpu15.deko(text, edit)
         text = gpu17.deko(text, edit)
+        text = gpu20.deko(text, edit)
         text = '#include "fps_toggle.h"\n' + text
         text = edit(text, "        uint64_t gap = now_ns - last_present_ns_;",
                     "        uint64_t gap = now_ns - last_present_ns_;\n        thps::frame_history.Push(gap);")
@@ -347,7 +351,7 @@ text = texture06.settings(text, edit)
 text = geometry08.settings(text, edit)
 text = edit(text, '{"state_tracking", gpu::g_track_state}', '{"register_banks", true}')
 text = edit(text, "g_texture_check_frames = 8", "g_texture_check_frames = 1")
-text = edit(text, 'FNR3_NX_BUILD, FNR3_NX_STAMP', '"THPS4 NX 0.19", "Xbox 4928"')
+text = edit(text, 'FNR3_NX_BUILD, FNR3_NX_STAMP', '"THPS4 NX 0.20", "Xbox 4928"')
 text = edit(text, part(main, (164, 164)), '    gpu::g_track_state = false;  // The 4928 HLE writes state directly.\n')
 text = edit(text, 't["fps_cap"].value_or(s.fps_cap)', 'std::clamp<uint32_t>(t["fps_cap"].value_or(s.fps_cap), 1, 60)')
 text = edit(text, 't["render_percent"].value_or(s.render_percent)', 'std::clamp<uint32_t>(t["render_percent"].value_or(s.render_percent), 25, 100)')
@@ -501,6 +505,7 @@ for number, name, label in (
         if number == 17:
             text = traverse11.overlay(text, edit)
             text = geometry13.overlay(text, edit)
+            put("generated/sphere20.inc", read(Path("tools/sphere20.inc")))
         if number == 92:
             text = emit15.overlay(text, edit)
         put(unit, text)

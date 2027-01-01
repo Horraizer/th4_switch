@@ -57,4 +57,5 @@ def overlay(text, edit):
     anchor = "    void Reset() {"
     if text.count(OLD)!=1 or text.count(anchor)!=1 or "size < (indices ? 6u : 128u)" not in text:
         raise ValueError("Recheck GeometryStore capture bounds")
-    return edit(edit(text, anchor, HELPER+anchor), OLD, NEW)
+    import geometry20
+    return geometry20.overlay(edit(edit(text, anchor, HELPER+anchor), OLD, NEW), edit)
