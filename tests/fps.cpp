@@ -35,6 +35,11 @@ u64 padGetButtons(PadState* s) { return s->buttons; }
 u32 padGetStyleSet(PadState* s) { return s->style; }
 HidAnalogStickState padGetStickPos(PadState*, int i) { return {i+10, i+20}; }
 
+namespace host {
+static unsigned reports;
+static bool last_rt;
+void ProfileRT(bool down) { ++reports; last_rt = down; }
+}
 bool g_show_fps = false;
 #include <fps_ui.inc>
 namespace app {
@@ -94,6 +99,11 @@ int main() {
     };
     constexpr auto left = HidNpadButton_StickL, right = HidNpadButton_StickR;
     auto& first = input::g_pads[0];
+    assert(poll(HidNpadButton_ZR, 1).analog[7] == 255 && host::reports == 0);
+    assert(poll(HidNpadButton_ZL).analog[6] == 255 && !host::last_rt);
+    assert(poll(HidNpadButton_ZR).analog[7] == 255 && host::last_rt);
+    poll(0);
+    assert(host::reports == 3 && !host::last_rt);
     for (bool initial : {false, true}) {
         g_show_fps = initial;
         for (auto style : {HidNpadStyleTag_NpadFullKey, HidNpadStyleTag_NpadHandheld, HidNpadStyleTag_NpadJoyDual}) {

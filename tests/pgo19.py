@@ -6,7 +6,7 @@ import subprocess
 import sys
 import tempfile
 
-root = Path.cwd()
+root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import pgo19 as pg
 

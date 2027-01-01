@@ -354,6 +354,7 @@ py -3.12 -B tests/hybrid19.py
 py -3.12 -B tests/compare19.py
 py -3.12 -B tests/profiler19.py
 py -3.12 -B tests/pgo19.py
+py -3.12 -B tests/pgo_float19.py
 ```
 
 Keep `draw_copy` on. The new path copies input into batch storage before

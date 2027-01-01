@@ -29,6 +29,11 @@ the files again before each build. Use trusted local snapshots only.
 Recollect if inputs change. Counter corrections handle a snapshot taken
 while guest threads are active. Missing profiles and CFG mismatches fail.
 
+Unit 92 stays untrained in the use build. In the PC projection probe,
+training it changed NaN payloads. The generate build still collects all
+units to keep the instrumentation inventory complete. Run
+`py -3.12 -B tests/pgo_float19.py` to check projection equivalence on PC.
+
 Only guest branch probabilities guide optimization. Keep contraction off,
 signed zero and the original precision controls. Before promoting a candidate
 compare raw guest floats, frame outputs, gameplay state and timing against

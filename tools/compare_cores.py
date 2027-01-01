@@ -31,12 +31,21 @@ def observe(text, pinned, start, stop):
     rows = []
     require("layout unavailable" not in text and "not confirmed, result" not in text,
             "layout rejected")
+    # The timestamp ends a measurement. A pause between the previous
+    # report and --start can still contaminate the first selected report.
+    interrupted = False
+    selected = False
     for stamp, msg in re.findall(r"(?m)^\[ *(\d+\.\d+)\] (.*)$", text):
-        if not start <= float(stamp) < stop:
+        if msg.startswith(("app: out of focus", "app: back in", "app: output ", "app: console ")):
+            interrupted = True
+        if not msg.startswith("perf: "):
             continue
-        require(not msg.startswith(("app: out of focus", "app: back in", "app: output ", "app: console ")),
-                "focus or display changed")
-        if msg.startswith("perf: "):
+        if re.match(r"perf: [\d.]+ fps, screen ", msg):
+            selected = start <= float(stamp) < stop
+            require(not selected or not interrupted, "focus or display changed")
+            interrupted = False
+        if selected:
+            require(not interrupted, "focus or display changed")
             rows.append(msg)
     blocks = []
     screen = None

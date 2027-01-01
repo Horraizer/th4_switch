@@ -32,4 +32,11 @@ for key, change in (("mask 7","mask 0"), ("=0 profile", "=1 profile"), ("profile
     except ValueError:
         continue
     raise AssertionError("invalid A/B accepted: " + key)
-print("PASS matching windows and 13 negative controls")
+paused = other.replace("[  103.755] perf:", "[   99.600] app: out of focus\n[   99.800] app: back in the game\n[  103.755] perf:", 1)
+try:
+    observe(paused, False, 100, 110)
+except ValueError as err:
+    assert "focus" in str(err)
+else:
+    raise AssertionError("HOME before first selected timestamp accepted")
+print("PASS matching windows and 14 negative controls")

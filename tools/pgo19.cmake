@@ -74,4 +74,8 @@ else()
         -fno-profile-values -fbranch-probabilities -fprofile-partial-training -fprofile-correction
         -Werror=missing-profile -Werror=coverage-mismatch)
     target_compile_definitions(thps_guest PRIVATE THPS_TRAINING_ID="${session}")
+    # The raw projection probe found distinct NaN payloads with branch
+    # profiling in unit 92. Leave that translation unit at baseline.
+    set_property(SOURCE "${GEN}/x86_recomp.92.cpp" APPEND PROPERTY COMPILE_OPTIONS
+        -fno-branch-probabilities -fno-profile-partial-training -fno-profile-correction)
 endif()
