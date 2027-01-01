@@ -3,7 +3,7 @@ import re
 from tour11 import EXTENDED
 
 
-def check(text, frames, *, sweep=False, revert=False):
+def check(text, frames, *, sweep=False, revert=False, sweep_samples=EXTENDED):
     submitted = re.findall(r"UP batches: lists (\d+), merged (\d+), ring bytes avoided (\d+)", text)
     verified = re.findall(r"verified batches: lists (\d+), calls (\d+), bytes (\d+)", text)
     periods = frames // 600
@@ -17,7 +17,7 @@ def check(text, frames, *, sweep=False, revert=False):
         # window, keeping transitions and other routes strict.
         active = sweep and any(
             sample - 300 <= i * 600 and (i + 1) * 600 <= sample + 720
-            for sample in EXTENDED)
+            for sample in sweep_samples)
         minimum = 0 if revert or active else 1
         if not minimum <= merged < n or size == 0 or (n, n-merged, size) != tuple(map(int, verified[i])):
             raise ValueError("Quad check failed in period " + str(i+1))
@@ -48,6 +48,18 @@ if __name__ == "__main__":
     assert check(route, 4800, sweep=True) == (4800, 81, 60, 3328)
     assert check(route, 4800, revert=True) == (4800, 81, 60, 3328)
     reject(route)
+    # A direct park run uses only the first early-turn window of the tour.
+    first = dict(sweep=True, sweep_samples=EXTENDED[:1])
+    direct = menu * 4 + alone + menu * 3
+    assert check(direct, 4800, **first) == (4800, 81, 60, 3328)
+    reject(direct)
+    reject(route, **first)
+    reject(menu * 3 + alone + menu * 4, **first)
+    reject(menu * 5 + alone + menu * 2, **first)
+    reject(direct.replace("calls 11", "calls 10"), **first)
+    reject(direct.replace("bytes 528", "bytes 527"), **first)
+    reject(direct.replace(alone, period(0, 0, 0)), **first)
+    reject(direct.replace(alone, ""), "Missing quad", **first)
     reject(menu * 7 + alone, sweep=True)
     reject(route.replace("calls 11", "calls 10"), sweep=True)
     reject(route.replace("bytes 528", "bytes 527"), sweep=True)

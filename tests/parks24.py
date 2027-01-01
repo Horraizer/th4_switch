@@ -7,7 +7,7 @@ import sys
 import batches17
 import late13
 import london23
-from tour11 import LEVELS, SUFFIXES
+from tour11 import EXTENDED, LEVELS, SUFFIXES
 
 ROOT = Path(__file__).resolve().parents[1]
 GAME = ROOT / "work/input/Tony Hawk's Pro Skater 4"
@@ -69,7 +69,7 @@ def windows(text, park, size):
     return spans
 
 
-def check(text, park):
+def check(text, park, line):
     result = re.findall(r"test result: (\d+) presents", text)
     if len(result) != 1 or int(result[0]) < 4900 or re.search(r"\[(error|fatal)\]", text, re.I):
         raise ValueError("Incomplete stress run")
@@ -78,7 +78,10 @@ def check(text, park):
         if marker not in text:
             raise ValueError(marker)
     spans = windows(text, park, lambda f: (GAME / "data/pre" / f).stat().st_size)
-    frames, _, _, _ = batches17.check(text, int(result[0]))
+    # Only line b copies the early-turn sweep, and only its first park.
+    # The fully enclosed 2400-3000 interval can have all disjoint lists.
+    frames, _, _, _ = batches17.check(text, int(result[0]), sweep=line == "b",
+                                      sweep_samples=EXTENDED[:1])
     period = frames // 600
     for pattern in (r"verified register bytes: skipped (\d+) checked (\d+)",
                     r"verified headers: states (\d+), total (\d+), skipped (\d+)"):
@@ -111,7 +114,7 @@ def run(tag, park, line):
     with (d/"console.txt").open("xb") as out:
         subprocess.run([ROOT/"build/smoke/smoke.exe", GAME, "420"], cwd=d, env=env,
                        stdout=out, stderr=subprocess.STDOUT, timeout=450, check=True)
-    check((d/"console.txt").read_text("utf-8", "replace"), park)
+    check((d/"console.txt").read_text("utf-8", "replace"), park, line)
 
 
 def self_test():
