@@ -340,6 +340,37 @@ tables. The GPU and queue tests compare state changes, delta packets and
 cache invalidation. Benchmark timings printed by these host checks only
 describe the local compiler and machine.
 
+### Checking London and the 0.23 CPU paths
+
+Use the same prepared host build and extracted game as the other replay
+checks. Each replay folder must be new.
+
+```powershell
+py -3.12 -B tests/london23.py london23
+py -3.12 -B tests/packet23.py
+py -3.12 -B tests/state23.py
+py -3.12 -B tests/scene23.py
+py -3.12 -B tests/visibility23.py
+py -3.12 -B tests/material23.py
+```
+
+The London route loads the park directly from Free Skate and checks
+archive reads, draw density, frame continuity, state replay and the
+threaded shadow pair. Its stick and trigger inputs are scripted. Use
+the separate revert tour to check the actual projection events.
+
+The packet probe compares stream and index data with the separate
+descriptor path, including sparse gathers and edited buffers. The state
+probe exercises unmarked register changes. The scene and visibility
+probes check CPU state, clipping boundaries and guest writes against
+the original code. The material probe covers signed colour indices
+and address translation at memory bank boundaries.
+
+For performance comparisons on a Switch, use the same London route
+and stock clocks. Compare both the game thread budget counters and
+the gaps between presents. A late game thread frame can be absorbed
+by queued work. The host route does not measure Switch frame time.
+
 ### Checking the 0.22 graphics handoff
 
 Run after preparing the host tests and building the Switch target.

@@ -70,6 +70,9 @@ import bind22
 import shader22
 import use22
 import slots22
+import packet23
+import state23
+import visibility23
 import texmap22
 import bits21
 import ge21
@@ -242,6 +245,8 @@ for path in runtime.glob("*/*"):
     text = state21.runtime(sub, text, edit)
     text = use22.runtime(sub, text, edit)
     text = slots22.runtime(sub, text, edit)
+    text = state23.runtime(sub, text, edit)
+    text = packet23.runtime(sub, text, edit)
     put("runtime/" + sub, compact15.runtime(sub, text, edit))
 
 put("runtime/xdk/lock19.h", read(Path("tools/lock19.h")))
@@ -367,7 +372,7 @@ text = texture06.settings(text, edit)
 text = geometry08.settings(text, edit)
 text = edit(text, '{"state_tracking", gpu::g_track_state}', '{"register_banks", true}')
 text = edit(text, "g_texture_check_frames = 8", "g_texture_check_frames = 1")
-text = edit(text, 'FNR3_NX_BUILD, FNR3_NX_STAMP', '"THPS4 NX 0.22", "Xbox 4928"')
+text = edit(text, 'FNR3_NX_BUILD, FNR3_NX_STAMP', '"THPS4 NX 0.23", "Xbox 4928"')
 text = edit(text, part(main, (164, 164)), '    gpu::g_track_state = false;  // The 4928 HLE writes state directly.\n')
 text = edit(text, 't["fps_cap"].value_or(s.fps_cap)', 'std::clamp<uint32_t>(t["fps_cap"].value_or(s.fps_cap), 1, 60)')
 text = edit(text, 't["render_percent"].value_or(s.render_percent)', 'std::clamp<uint32_t>(t["render_percent"].value_or(s.render_percent), 25, 100)')
@@ -509,8 +514,10 @@ if (work / unit).is_file():
     if include not in text:
         text = edit(text, start, include + start)
         text = edit(text, end, "thps_occ_hit:\n" + end)
-    put(unit, full[:begin] + text + full[finish:])
-    put("generated/occlusion05.inc", read(Path("tools/occlusion05.inc")))
+    put(unit, visibility23.overlay(full[:begin] + text + full[finish:]))
+    planes = read(Path("tools/occlusion05.inc"))
+    put("generated/occlusion05.inc", planes)
+    put("generated/visibility23.inc", visibility23.helper(planes))
 for number, name, label in (
         (17, "sphere07", "\t// 0003C2E9 fld [esp+0x14]"),
         (92, "matrix07", "loc_00126AED:")):

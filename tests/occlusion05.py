@@ -16,7 +16,9 @@ def function(unit, address):
 body = function(16, "0003A350")
 include = '#include "occlusion05.inc"'
 assert body.count(include) == body.count("thps_occ_hit:") == 1
-original = body.replace(include, "").replace("thps_occ_hit:", "").replace("__imp__sub_0003A350", "baseline")
+extra = '#include "visibility23.inc"'
+assert body.count(extra) == 1
+original = body.replace(extra, "").replace(include, "").replace("thps_occ_hit:", "").replace("__imp__sub_0003A350", "baseline")
 fast = Path("tools/occlusion05.inc").read_text("ascii")
 assert Path("work/generated/occlusion05.inc").read_text("ascii") == fast
 source = r"""

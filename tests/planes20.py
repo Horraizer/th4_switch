@@ -38,7 +38,7 @@ before = current[:current.index("    for (uint32_t i = 0;")] + r"""    for (uint
 """
 assert hashlib.sha256(before.encode("ascii")).hexdigest() == "db198a2e666153937f15b586e7641768af46ca96bf0d2e228fb756bc2d5615cb"
 assert before != current
-prior = g["body"].replace(g["include"], before).replace("__imp__sub_0003A350", "prior")
+prior = g["body"].replace(g["extra"], "").replace(g["include"], before).replace("__imp__sub_0003A350", "prior")
 source = g["source"].split("int main() {")[0] + prior + r"""
 #ifndef NOMINMAX
 #define NOMINMAX

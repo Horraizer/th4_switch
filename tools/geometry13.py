@@ -80,7 +80,9 @@ def overlay(text, edit):
 #else
 """
     new = edit(new, math, pair + math + "#endif\n")
-    result = edit(raw, old, new)
-    if text not in (raw, previous, result):
+    import scene23
+    before23 = edit(raw, old, new)
+    result = edit(raw, old, scene23.overlay(new, edit))
+    if text not in (raw, previous, before23, result):
         raise ValueError("Modified geometry13 overlay")
     return result

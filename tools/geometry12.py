@@ -1,6 +1,7 @@
 """Keep call-free loop registers local and guard contiguous material accesses."""
 from hashlib import sha256
 import scene17
+import material23
 import re
 
 PINS = {
@@ -70,10 +71,12 @@ def overlay(text, edit):
             if not block or new.count(block) != 1:
                 raise ValueError(a)
             fast = direct(block, a == "37010") if pc == "36E70" else local(block)
+            if a == "37724":
+                fast = material23.local(fast)
             if pc == '36E70':
                 fast = scene17.overlay(fast, 1)
             new = edit(new, block, OPEN + block + MID + fast + END)
         result = edit(result, old, new)
-    if text != raw and text != result:
+    if text not in (raw, result, result.replace(material23.FAST, "")):
         raise ValueError("Modified geometry overlay")
     return result

@@ -36,7 +36,7 @@ If you already have the source, open PowerShell at the repository root
 and run just the PATH command. Run all remaining commands from this root.
 
 To reproduce this release from a fresh clone, run
-`git switch --detach v0.22` before source preparation.
+`git switch --detach v0.23` before source preparation.
 
 ## Prepare the source
 
@@ -156,7 +156,7 @@ at the SD root. Keep any additional shaders on the card. If you customized
 your settings, back up the file before extracting. To update only the
 executable, replace `switch/thps4-nx/THPS4.nro`. Existing settings take
 precedence. Check `aspect = "16:9"` and `core_layout = true` for the
-recommended 0.22 defaults, then restart the game. The 0.5 through 0.21 shader caches
+recommended 0.23 defaults, then restart the game. The 0.5 through 0.22 shader caches
 still work. Existing settings without a texture comparison entry
 automatically enable the new check. The static geometry cache also defaults
 to on with older files. To compare a route without it, set
