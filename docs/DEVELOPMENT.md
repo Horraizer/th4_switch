@@ -340,6 +340,42 @@ tables. The GPU and queue tests compare state changes, delta packets and
 cache invalidation. Benchmark timings printed by these host checks only
 describe the local compiler and machine.
 
+### Check dense scenes across all parks
+
+Run both direct routes for any park. Use a different output tag for each
+run. The codes, in menu order, are `sch sf2 alc kon jnk lon zoo cnv hof`.
+
+```powershell
+py -3.12 -B tests/parks24.py
+py -3.12 -B tests/parks24.py kona24a kon a
+py -3.12 -B tests/parks24.py shipyard24b jnk b
+py -3.12 -B tests/headers24.py
+py -3.12 -B tests/marks24.py
+py -3.12 -B tests/span24.py
+py -3.12 -B tests/blend24.py
+```
+
+The first command tests the inputs and rejects incomplete and delayed
+loads. The direct runs use a fresh profile and wait for all four archives
+before accepting the measured intervals. The routes differ in the first
+turns and trigger timing. Compare the same inputs across builds. The
+number of draws is a workload indicator. Scripted turns can still end
+at different positions, so host runtimes do not predict Switch FPS.
+
+The palette and target probes change each live byte, including mutations
+without rebinding. The geometry test checks the 24-byte vertex layout
+against the general bounds calculation. The marks test compares the
+order of resource updates across batch boundaries.
+
+For the fullscreen blend the title still waits for the render worker.
+Only a confirmed source and a matching live deko3d target may replace
+the GPU idle with a barrier and an ordered submission. Exposed fences,
+reports, outstanding late copies and uncertain targets keep a full wait.
+The next ordinary wait still requires GPU completion. Check
+`verified blend24` in the PC log for eligibility. Only the Switch log
+can confirm the deko3d submission. The host backend cannot test GPU
+completion or measure the device frame time.
+
 ### Checking London and the 0.23 CPU paths
 
 Use the same prepared host build and extracted game as the other replay

@@ -57,6 +57,7 @@ import queue15
 import emit15
 import idle15
 import revert16
+import blend24
 import pair17
 import movie18
 import lock19
@@ -71,6 +72,9 @@ import shader22
 import use22
 import slots22
 import packet23
+import headers24
+import marks24
+import span24
 import state23
 import visibility23
 import texmap22
@@ -235,6 +239,7 @@ for path in runtime.glob("*/*"):
     text = queue15.runtime(sub, text, edit)
     text = idle15.runtime(sub, text, edit)
     text = revert16.runtime(sub, text, edit)
+    text = blend24.runtime(sub, text, edit)
     text = pair17.runtime(sub, text, edit)
     text = movie18.runtime(sub, text, edit)
     text = queue17.runtime(sub, text, edit)
@@ -247,6 +252,9 @@ for path in runtime.glob("*/*"):
     text = slots22.runtime(sub, text, edit)
     text = state23.runtime(sub, text, edit)
     text = packet23.runtime(sub, text, edit)
+    text = headers24.runtime(sub, text, edit)
+    text = marks24.runtime(sub, text, edit)
+    text = span24.runtime(sub, text, edit)
     put("runtime/" + sub, compact15.runtime(sub, text, edit))
 
 put("runtime/xdk/lock19.h", read(Path("tools/lock19.h")))
@@ -329,6 +337,7 @@ for path in [host / name for name in switch_files.split()] + list((host / "compa
         text = gpu20.deko(text, edit)
         text = bind22.deko(text, edit)
         text = texmap22.deko(text, edit)
+        text = blend24.deko(text, edit)
         text = '#include "fps_toggle.h"\n' + text
         text = edit(text, "        uint64_t gap = now_ns - last_present_ns_;",
                     "        uint64_t gap = now_ns - last_present_ns_;\n        thps::frame_history.Push(gap);")
@@ -372,7 +381,7 @@ text = texture06.settings(text, edit)
 text = geometry08.settings(text, edit)
 text = edit(text, '{"state_tracking", gpu::g_track_state}', '{"register_banks", true}')
 text = edit(text, "g_texture_check_frames = 8", "g_texture_check_frames = 1")
-text = edit(text, 'FNR3_NX_BUILD, FNR3_NX_STAMP', '"THPS4 NX 0.23", "Xbox 4928"')
+text = edit(text, 'FNR3_NX_BUILD, FNR3_NX_STAMP', '"THPS4 NX 0.24", "Xbox 4928"')
 text = edit(text, part(main, (164, 164)), '    gpu::g_track_state = false;  // The 4928 HLE writes state directly.\n')
 text = edit(text, 't["fps_cap"].value_or(s.fps_cap)', 'std::clamp<uint32_t>(t["fps_cap"].value_or(s.fps_cap), 1, 60)')
 text = edit(text, 't["render_percent"].value_or(s.render_percent)', 'std::clamp<uint32_t>(t["render_percent"].value_or(s.render_percent), 25, 100)')
@@ -487,6 +496,11 @@ for number in stack10.SITES:
             text = shader22.overlay(text)
         put(unit, text)
         put("generated/stack10.h", read(Path("tools/stack10.h")))
+for number in blend24.PINS:
+    unit = work / f"generated/x86_recomp.{number}.cpp"
+    if unit.is_file():
+        blend24.check(number, read(unit))
+
 for number in revert16.PINS:
     unit = f"generated/x86_recomp.{number}.cpp"
     if (work / unit).is_file():

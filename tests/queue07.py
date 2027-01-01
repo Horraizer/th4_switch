@@ -4,7 +4,7 @@ import os, subprocess, sys, tempfile
 
 os.chdir(Path(__file__).resolve().parents[1])
 sys.path.insert(0, "tools")
-import optimize, particles
+import optimize, particles, headers24
 
 def read(p):
     return p.read_text("utf-8-sig")
@@ -22,8 +22,11 @@ def part(a, b, src=q):
     return src[i:src.index(b, i)]
 
 def probe(tag, src):
-    send = part("    void SendState(", "    // resources by guest header")
+    send = part("    void SendState(", "    // resources by guest header", q if src is old else src)
     if src is old:
+        for before,after in headers24.OPS[1:]:
+            assert send.count(after)==1
+            send = send.replace(after,before)
         # Pre-07 Delta also compares the changed pieces before storing them.
         assert "StoreDelta(" in send and "StoreDelta(" not in old
         send = send.replace("StoreDelta(", "Delta(")
@@ -43,7 +46,7 @@ def probe(tag, src):
     "    void Delta(", "    // what changed since", src) + send + "};\n"
 
 assert "HeaderWords ReadHeader(" in q
-cpp = r"""
+preamble = r"""
 #define NOMINMAX
 #include <windows.h>
 #include "gpu/vertex.h"
@@ -67,7 +70,8 @@ namespace kernel {
 }
 """ + part("constexpr uint32_t kHeaderBytes", "// the recording's own timing") + """
 #define __SWITCH__
-""" + probe("Before",old) + probe("After",q) + r"""
+"""
+cpp = preamble + probe("Before",old) + probe("After",q) + r"""
 #undef __SWITCH__
 using kernel::W32;
 void check() {
@@ -173,9 +177,13 @@ int main(){
     VirtualFree(kernel::ram,0,MEM_RELEASE);
 }
 """
-with tempfile.TemporaryDirectory(prefix="th4-queue07-") as tmp:
-    exe = Path(tmp)/"check.exe"
-    env = dict(os.environ,TMP=tmp,TEMP=tmp,TMPDIR=tmp)
-    subprocess.run(["g++","-std=c++20","-O2","-msse4.1","-Iwork/runtime","-x","c++","-","-o",str(exe)],
-                   input=cpp.encode("ascii"),env=env,check=True)
-    subprocess.run([exe],cwd=tmp,check=True,timeout=30)
+def run(cpp):
+    with tempfile.TemporaryDirectory(prefix="th4-queue07-") as tmp:
+        exe = Path(tmp)/"check.exe"
+        env = dict(os.environ,TMP=tmp,TEMP=tmp,TMPDIR=tmp)
+        subprocess.run(["g++","-std=c++20","-O2","-msse4.1","-Iwork/runtime","-x","c++","-","-o",str(exe)],
+                       input=cpp.encode("ascii"),env=env,check=True)
+        subprocess.run([exe],cwd=tmp,check=True,timeout=30)
+
+if __name__=="__main__":
+    run(cpp)
