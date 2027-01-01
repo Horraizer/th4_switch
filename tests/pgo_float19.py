@@ -12,7 +12,7 @@ os.chdir(root)
 cpp = runpy.run_path("tests/emit15.py")["cpp"]
 cmake = Path("tools/pgo19.cmake").read_text("ascii")
 mode = cmake.index('set(THPS_PGO_SESSION')
-override = re.search(r'set_property\(SOURCE "\$\{GEN\}/x86_recomp\.92\.cpp" APPEND PROPERTY COMPILE_OPTIONS\s+([^)]+)\)',
+override = re.search(r'set_property\(SOURCE "\$\{PACKED\}/x86_recomp\.92\.cpp" APPEND PROPERTY COMPILE_OPTIONS\s+([^)]+)\)',
                      cmake[mode:])
 assert override and cmake[mode:].index("-fbranch-probabilities") < override.start()
 exclude = override[1].split()

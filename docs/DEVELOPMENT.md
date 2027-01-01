@@ -340,6 +340,39 @@ tables. The GPU and queue tests compare state changes, delta packets and
 cache invalidation. Benchmark timings printed by these host checks only
 describe the local compiler and machine.
 
+### Checking the 0.21 guest code
+
+Run these checks after building the Switch target. Put devkitA64's
+bin directory and the host compiler on PATH. The final command also
+accepts an explicit path to aarch64-none-elf-g++ as its argument.
+
+```powershell
+py -3.12 -B tests/guest21.py
+py -3.12 -B tests/pack21.py
+py -3.12 -B tests/stack10.py
+py -3.12 -B tests/bits21.py
+py -3.12 -B tests/ge21.py
+py -3.12 -B tests/state21.py
+py -3.12 -B tests/dup21.py
+```
+
+The dispatch test reads the real ELF symbols and the NRO table. Ordinary
+weak entries share their implementation address. Strong replacements
+keep a separate address. The Windows harness uses its own bindings.
+
+Preparation keeps the pre-batch units in `work/generated`. Both targets
+compile the packed copies in `work/packed21`. The stack test reconstructs
+the original operations and checks memory around guest mapping boundaries.
+The bitstream and matrix tests compare register and memory results,
+including calls back into the guest. The state test checks field ranges,
+reset and resource ownership. The duplicate experiment preprocesses the
+Switch units and times forced forwarding on the host. That experiment
+does not change the shipping entries.
+
+For route comparisons, repeat the `--revert-tour`, `--sweep` and
+reference renderer checks. Use the same clocks and route on the Switch.
+Host timings and instruction counts alone cannot predict frame time.
+
 ### Checking the 0.20 CPU changes
 
 After preparation, compare guest visibility, projection and draw data

@@ -12,6 +12,7 @@ set(pg_tool "${ROOT}/tools/pgo19")
 get_target_property(pg_flags thps_guest COMPILE_OPTIONS)
 set(pg_key "${ROOT}|${CMAKE_CXX_COMPILER}|${CMAKE_CXX_COMPILER_VERSION}|${CMAKE_CXX_FLAGS}|${CMAKE_CXX_FLAGS_RELEASE}|${pg_flags}")
 file(GLOB pg_headers CONFIGURE_DEPENDS "${GEN}/*.h" "${GEN}/*.inc" "${SDK}/cpu/*.h")
+list(APPEND pg_headers "${ROOT}/tools/guest21.h")
 foreach(f IN LISTS GUEST pg_headers)
     file(SHA256 "${f}" hash)
     string(APPEND pg_key "|${f}:${hash}")
@@ -64,7 +65,7 @@ else()
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${THPS_PGO_SESSION}")
     file(SHA256 "${THPS_PGO_SESSION}" session)
     set(cmd "${THPS_PGO_PYTHON}" -B "${pg_tool}.py" "${bin}/aarch64-none-elf-gcov-tool.exe"
-        "${THPS_PGO_SESSION}" "${pg_id}" "${session}" "${pg_dir}/CMakeFiles/thps_guest.dir/work/generated")
+        "${THPS_PGO_SESSION}" "${pg_id}" "${session}" "${pg_dir}/CMakeFiles/thps_guest.dir/work/packed21")
     execute_process(COMMAND ${cmd} COMMAND_ERROR_IS_FATAL ANY)
     add_custom_target(pgo19_check COMMAND ${cmd} --verify VERBATIM)
     add_dependencies(thps_guest pgo19_check)
@@ -76,6 +77,6 @@ else()
     target_compile_definitions(thps_guest PRIVATE THPS_TRAINING_ID="${session}")
     # The raw projection probe found distinct NaN payloads with branch
     # profiling in unit 92. Leave that translation unit at baseline.
-    set_property(SOURCE "${GEN}/x86_recomp.92.cpp" APPEND PROPERTY COMPILE_OPTIONS
+    set_property(SOURCE "${PACKED}/x86_recomp.92.cpp" APPEND PROPERTY COMPILE_OPTIONS
         -fno-branch-probabilities -fno-profile-partial-training -fno-profile-correction)
 endif()

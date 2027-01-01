@@ -34,6 +34,7 @@ import queue12
 import queue13
 import queue11
 import stack10
+import pack21
 import traverse11
 import draw11
 import draw13
@@ -65,6 +66,9 @@ import queue17
 import gpu17
 import queue20
 import gpu20
+import bits21
+import ge21
+import state21
 import uv20
 import gpu15
 import logic15
@@ -230,6 +234,7 @@ for path in runtime.glob("*/*"):
     text = lock19.runtime(sub, text, edit)
     text = state19.runtime(sub, text, edit)
     text = hybrid19.runtime(sub, text, edit)
+    text = state21.runtime(sub, text, edit)
     put("runtime/" + sub, compact15.runtime(sub, text, edit))
 
 put("runtime/xdk/lock19.h", read(Path("tools/lock19.h")))
@@ -353,7 +358,7 @@ text = texture06.settings(text, edit)
 text = geometry08.settings(text, edit)
 text = edit(text, '{"state_tracking", gpu::g_track_state}', '{"register_banks", true}')
 text = edit(text, "g_texture_check_frames = 8", "g_texture_check_frames = 1")
-text = edit(text, 'FNR3_NX_BUILD, FNR3_NX_STAMP', '"THPS4 NX 0.20", "Xbox 4928"')
+text = edit(text, 'FNR3_NX_BUILD, FNR3_NX_STAMP', '"THPS4 NX 0.21", "Xbox 4928"')
 text = edit(text, part(main, (164, 164)), '    gpu::g_track_state = false;  // The 4928 HLE writes state directly.\n')
 text = edit(text, 't["fps_cap"].value_or(s.fps_cap)', 'std::clamp<uint32_t>(t["fps_cap"].value_or(s.fps_cap), 1, 60)')
 text = edit(text, 't["render_percent"].value_or(s.render_percent)', 'std::clamp<uint32_t>(t["render_percent"].value_or(s.render_percent), 25, 100)')
@@ -471,9 +476,12 @@ for number in revert16.PINS:
     unit = f"generated/x86_recomp.{number}.cpp"
     if (work / unit).is_file():
         put(unit, revert16.overlay(number, read(work / unit)))
+unit = "generated/x86_recomp.94.cpp"
+if (work / unit).is_file():
+    put(unit, bits21.overlay(read(work / unit)))
 unit = "generated/x86_recomp.14.cpp"
 if (work / unit).is_file():
-    put(unit, pair17.overlay(read(work / unit)))
+    put(unit, ge21.overlay(pair17.overlay(read(work / unit))))
 unit = "generated/x86_recomp.20.cpp"
 if (work / unit).is_file():
     put(unit, emit12.overlay(read(work / unit), edit))
@@ -631,5 +639,12 @@ ref = edit(ref, "m.h[j] = p.h[j] + (q.h[j] - p.h[j]) * t;", "m.h[j] = float(p.h[
 put("test/reference_renderer.cpp", shadows.reference(ref, edit))
 put("test/game_files.cpp", read(work / "switch/game_files.cpp").replace("::stat(iso.c_str(),", "::stat(iso.string().c_str(),"))
 
+
+# Keep the input of the whole-program pass available to differential tests.
+if (work / "generated/x86_recomp.127.cpp").is_file():
+    put("packed21/x86_func_mapping.cpp", read(work / "generated/x86_func_mapping.cpp"))
+    for i in range(128):
+        name = f"x86_recomp.{i}.cpp"
+        put("packed21/" + name, pack21.pack(read(work / "generated" / name)))
 
 print("THPS4 Xbox 4928 / Switch and test overlays ready.")

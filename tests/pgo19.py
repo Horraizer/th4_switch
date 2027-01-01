@@ -49,7 +49,7 @@ def reject(fn):
     raise AssertionError("Unexpected acceptance")
 
 
-units = {p.stem+".gcda" for p in (root/"work/generated").glob("x86*.cpp")
+units = {p.stem+".gcda" for p in (root/"work/packed21").glob("x86*.cpp")
          if "X86_FUNC(" in p.read_text("ascii")}
 assert units == pg.UNITS
 with tempfile.TemporaryDirectory(prefix="th4-probe19-") as tmp:
