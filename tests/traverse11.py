@@ -55,7 +55,13 @@ static void mark(X86Context& c,uint8_t* base,int n) {
     for (auto v:{c.eax,c.ebx,c.ecx,c.edx,c.esi,c.edi,c.esp,c.ebp}) log11.push_back(v);
     for (int i=0;i<n;++i) log11.push_back(X86_MEM32(c.esp+i*4));
 }
-X86_FUNC(sub_0003C290) { mark(ctx,base,3); __imp__sub_0003C290(ctx,base); }
+static uint32_t dynamic20=0;
+X86_FUNC(sub_0003C290) {
+    mark(ctx,base,3);
+    if (trace && dynamic20 && ctx.esi==0x8100)
+        X86_MEM32(dynamic20+16)=X86_MEM32(dynamic20+20);
+    __imp__sub_0003C290(ctx,base);
+}
 X86_FUNC(sub_0003A350) {
     mark(ctx,base,4);
     ctx.eax=(ctx.esi>>8)&1;
@@ -140,6 +146,33 @@ int main(){
             ++cases;
         }
     }
+    // Guard the end of a real pointer list with an inaccessible page.
+    // The callback alters a prefetched pointer before iteration four.
+    constexpr uint32_t guard = 0x510000u;
+    for (auto* p : {a,b})
+        assert(VirtualAlloc(p+guard-8192,8192,MEM_COMMIT,PAGE_READWRITE));
+    for (unsigned n : {511u,512u,513u,1023u,1024u,1537u,1820u}) {
+        for (unsigned mode : {1u,2u,3u,5u,9u}) {
+            X86Context c{},d{};
+            c.esp=0x100000; c.fcw=575; c.top=n%8;
+            std::memcpy(&d,&c,sizeof(c));
+            auto* base=a;
+            setup(base,n,0);
+            args(base,c.esp,mode,0);
+            dynamic20=guard-n*4;
+            std::memcpy(a+dynamic20,a+list,n*4);
+            X86_MEM32(obj+0x1c)=X86_MEM32(obj+0x28)=dynamic20;
+            std::memcpy(b,a,size11);
+            std::memcpy(b+dynamic20,a+dynamic20,n*4);
+            log11.clear();before11(c,a);auto expected=log11;
+            log11.clear();after11(d,b);
+            assert(expected==log11 && !std::memcmp(&c,&d,sizeof(c)));
+            assert(!std::memcmp(a,b,size11) && !std::memcmp(a+dynamic20,b+dynamic20,n*4));
+            if (mode==1) assert(X86_MEM32(dynamic20+16)==X86_MEM32(dynamic20+20));
+            ++cases;
+        }
+    }
+    dynamic20=0;
     std::printf("PASS %u traversal cases\n",cases);
     for(auto n:hits) assert(n);
     trace=false;

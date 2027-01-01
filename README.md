@@ -1,7 +1,7 @@
 # ![Tony Hawk's Pro Skater 4 for Nintendo Switch](art/switch.svg)
 
 <p align="center">
-  <a href="https://github.com/Horraizer/th4_switch/releases/tag/v0.19"><strong>Release 0.19</strong></a> &middot;
+  <a href="https://github.com/Horraizer/th4_switch/releases/tag/v0.20"><strong>Release 0.20</strong></a> &middot;
   <a href="docs/BUILD.md"><strong>Build guide</strong></a> &middot;
   <a href="#controls"><strong>Controls</strong></a> &middot;
   <a href="docs/DEVELOPMENT.md"><strong>Tests</strong></a>
@@ -28,13 +28,13 @@ Choose `16:9` (default) or `4:3` in [settings](thps4-settings.toml).
 
 For an existing SD install, use the [small update](docs/BUILD.md#updating).
 The renderer reuses unchanged draw state and geometry and keeps the
-original view distance. Version 0.19 sends eligible strips and fans directly
-into owned queue storage, skips duplicate resource checks on separate
-triangle lists and uses a lighter device lock on Switch. It adds an
-[optional CPU sampler](docs/CPU.md) for the game and render threads.
+original view distance. Version 0.20 reduces repeated work in scene traversal,
+visibility checks and projected geometry. The renderer checks texture
+coordinates in groups and compares complete texture and vertex data.
+The [CPU report](docs/CPU.md) can compare time before and after ZR.
 
-With 0.18 installed, replace only `THPS4.nro`. Keep your settings and
-shader cache. Press L3 + R3 twice from startup, releasing both sticks
+With 0.19 installed, replace only `THPS4.nro`. Keep your shader cache and
+settings. If you enabled sampling, set `profile = false` for normal play. Press L3 + R3 twice from startup, releasing both sticks
 between presses, to see the frame graph.
 
 Earlier versions optimized the camera visibility and
@@ -50,7 +50,7 @@ on a PC and what still needs a Switch.
 | Build | Windows builds the Switch program and verifies the SD folder. |
 | College | The PC replay checks input, draw order and projected shadows. |
 | Levels | The PC tour checks all nine Free Skate levels. Full progression still needs playtesting. |
-| Switch | The 0.19 changes need a stock-clock test on hardware. |
+| Switch | The 0.20 changes need a stock-clock test on hardware. |
 | Network | Online play and System Link are outside this release. |
 
 ## Controls

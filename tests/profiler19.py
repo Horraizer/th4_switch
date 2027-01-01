@@ -114,6 +114,26 @@ with tempfile.TemporaryDirectory(prefix="th4-sample-") as tmp:
     with contextlib.redirect_stdout(filtered):
         cr.report(data, elf, 0.01, 0.11, 3, after_rt=True)
     assert filtered.getvalue().count("60 wall-time") == 2
+    before = io.StringIO()
+    with contextlib.redirect_stdout(before):
+        cr.report(data, elf, 0.01, 0.11, 3, before_rt=True)
+    assert before.getvalue().count("40 wall-time") == 2
+    wait = int(re.search(r"^([0-9a-f]+) (?:[0-9a-f]+ )?T svcWaitSynchronization$", nm, re.M)[1], 16)
+    lock = int(re.search(r"^([0-9a-f]+) (?:[0-9a-f]+ )?T svcArbitrateLock$", nm, re.M)[1], 16)
+    cases = [(ms, role, wait + 4, 0) for ms in (49, 50, 399, 400, 749, 750) for role in (0, 1)]
+    cases.append((400, 2, 0, 0))
+    cases.sort(key=lambda row: (row[0], -row[1]))
+    blob = data[:32] + b"".join(cr.SAMPLE.pack(*row) for row in cases)
+    for flag in ("before_rt", "after_rt"):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            cr.report(blob, elf, 0, 1, 3, **{flag: True})
+        assert out.getvalue().count("2 wall-time") == 2
+        assert out.getvalue().count("svcWaitSynchronization") == 2
+    lookup = cr.symbols(elf, cr.read_capture(data)[0])
+    assert lookup(wait) == lookup(wait + 4) == "svcWaitSynchronization"
+    assert lookup(lock) == "svcArbitrateLock"
+    assert lookup(wait - 4) != "svcWaitSynchronization"
     for bad in (data[:32], data[:-1], b"!" + data[1:], data[:8]+bytes(20)+data[28:],
                 data[:28] + struct.pack("<I", 2) + data[32:],
                 data[:36] + struct.pack("<I", 2) + data[40:], data + data[32:48]):

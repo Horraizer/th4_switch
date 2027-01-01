@@ -2,8 +2,19 @@
 // vertical and horizontal tests in order, including equality. On unusual
 // inputs resume the translated code before any side effects.
 if ((ctx.fcw & 0x300) && (ctx.esp - 0x2699f0u + 39u > 30u)) {
-    const double radius = X86_MEMF32(ctx.esp + 0x24);
-    const double z = X86_MEMF32(ctx.esp + 0x14);
+    // XYZ and radius are at offsets 0, 4, 8 and 24 from the projected
+    // center. A single stack translation suffices unless the guest
+    // bank changes. At an edge let the original operations remap each load.
+    const uint32_t start20 = ctx.esp + 12u;
+    if ((start20 & 0x03ffffffu) > 0x04000000u - 28u) goto thps_sphere_slow;
+    const auto* center20 = base + thps_va(start20);
+    auto read20 = [&](unsigned at) {
+        float v;
+        std::memcpy(&v, center20 + at, sizeof(v));
+        return double(v);
+    };
+    const double radius = read20(24);
+    const double z = read20(8);
     const double near_z = X86_MEMF32(0x25bb80u);
     const double distance = radius - z;
     if (!std::isfinite(distance) || !std::isfinite(near_z)) goto thps_sphere_slow;
@@ -15,7 +26,7 @@ if ((ctx.fcw & 0x300) && (ctx.esp - 0x2699f0u + 39u > 30u)) {
     bool visible = false;
     if (distance >= near_z) {
         const double a = X86_MEMF32(0x25bc58u) * z;
-        const double b = double(X86_MEMF32(0x25bc60u)) * X86_MEMF32(ctx.esp + 0x10);
+        const double b = double(X86_MEMF32(0x25bc60u)) * read20(4);
         if (!std::isfinite(a + b)) goto thps_sphere_slow;
         st7 = a;
         st6 = b;
@@ -32,7 +43,7 @@ if ((ctx.fcw & 0x300) && (ctx.esp - 0x2699f0u + 39u > 30u)) {
             depth = 1;
             if (radius >= st6) {
                 const double c = X86_MEMF32(0x25bc54u) * z;
-                const double d = double(X86_MEMF32(0x25bc5cu)) * X86_MEMF32(ctx.esp + 0x0c);
+                const double d = double(X86_MEMF32(0x25bc5cu)) * read20(0);
                 if (!std::isfinite(c - d)) goto thps_sphere_slow;
                 st7 = c;
                 st6 = d;

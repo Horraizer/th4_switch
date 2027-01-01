@@ -23,15 +23,19 @@ the final saved message. A forced exit can lose the tail of a session.
 
 ```powershell
 py -3.12 -B tools/cpu_report.py out/cpu-00.bin --start 30 --stop 90
+py -3.12 -B tools/cpu_report.py out/cpu-00.bin --before-rt
 py -3.12 -B tools/cpu_report.py out/cpu-00.bin --after-rt
 ```
 
 Use `--elf path/to/thps4.elf` for an archived executable. The tool requires
 the matching ELF build ID and devkitA64 binutils. Times are seconds from
 the start of sampling. Shares are per thread and **include waits**. The
-sampler and SD writes also cost time. The optional filter includes the
-first 350 ms after each player-one right-trigger press. The mark tracks
-input. The game decides whether Switch/Revert actually starts. Sample
+sampler and SD writes also cost time. Compare the 350 ms before a player-one
+right-trigger press with the first 350 ms starting at the mark. The
+filters apply to sample time. Each sample counts once per report, even
+for overlapping windows. Space presses at least 700 ms apart to keep
+the two sets separate. The tool uses objdump to identify the system
+call in the libnx synchronization stub. The mark tracks input. The game decides whether Switch/Revert actually starts. Sample
 counts can vary with scheduling. A high share in a wait needs the
 other thread's profile and the frame log for interpretation.
 

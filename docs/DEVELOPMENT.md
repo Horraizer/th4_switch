@@ -340,6 +340,31 @@ tables. The GPU and queue tests compare state changes, delta packets and
 cache invalidation. Benchmark timings printed by these host checks only
 describe the local compiler and machine.
 
+### Checking the 0.20 CPU changes
+
+After preparation, compare guest visibility, projection and draw data
+against the original operations. Use a normal build for performance
+tests. Run these checks with the host compiler on PATH.
+
+```powershell
+py -3.12 -B tests/traverse11.py
+py -3.12 -B tests/math07.py
+py -3.12 -B tests/geometry13.py
+py -3.12 -B tests/emit15.py
+py -3.12 -B tests/planes20.py
+py -3.12 -B tests/geometry20.py
+py -3.12 -B tests/gpu20.py
+py -3.12 -B tests/uv20.py
+py -3.12 -B tests/queue20.py
+```
+
+The traversal test covers short lists, long lists, address boundaries
+and changes to a prefetched node. Visibility retains the original plane
+order and comparison. The renderer tests exercise changed bytes, cache
+collisions and remapped resources. Compare the same route at stock
+clocks on a Switch, including moving ZR presses. See the
+[CPU report](CPU.md) for comparing both sides of the input mark.
+
 ### Checking the 0.19 CPU changes
 
 See [CPU diagnostics](CPU.md) and [optional PGO](PGO.md). Run these after

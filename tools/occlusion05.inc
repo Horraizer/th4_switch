@@ -15,13 +15,21 @@ if ((ctx.fcw & 0x300) && ctx.ebx <= 64) {
         goto loc_0003A3A4;
     const uint8_t* table = base + thps_va(start);
     for (uint32_t i = 0; i < ctx.ebx; ++i) {
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC unroll 5
+#endif
         for (uint32_t j = 0; j < 5; ++j) {
-            const uint32_t p = ctx.edi + 92*i + 16*j;
-            float plane[4];
-            std::memcpy(plane, table + 92*i + 16*j, sizeof(plane));
-            const double yy = y * plane[1];
-            const double zx = z * plane[2] + x * plane[0];
-            const double d = (zx + yy) - plane[3];
+            // Separate unaligned-safe loads let AArch64 use FP register
+            // pairs directly, without unpacking two integer registers.
+            const uint8_t* plane = table + 92*i + 16*j;
+            auto get = [plane](uint32_t offset) {
+                float f;
+                std::memcpy(&f, plane + offset, sizeof(f));
+                return double(f);
+            };
+            const double yy = y * get(4);
+            const double zx = z * get(8) + x * get(0);
+            const double d = (zx + yy) - get(12);
             // Restart before committing any state on unusual plane data.
             if (!std::isfinite(d)) goto loc_0003A3A4;
             const bool inside = d < limit;
@@ -32,7 +40,7 @@ if ((ctx.fcw & 0x300) && ctx.ebx <= 64) {
             X87_ST(6) = yy;
             x87_compare(ctx, d, limit);
             ctx.eax = (ctx.eax & 0xffff0000u) | x87_status(ctx);
-            ctx.ecx = p;
+            ctx.ecx = ctx.edi + 92*i + 16*j;
             ctx.edx = j;
             ctx.esi = i;
             if (inside) goto thps_occ_hit;

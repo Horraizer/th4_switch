@@ -65,6 +65,7 @@ import queue17
 import gpu17
 import queue20
 import gpu20
+import uv20
 import gpu15
 import logic15
 import layout03
@@ -265,6 +266,7 @@ for path in [host / name for name in switch_files.split()] + list((host / "compa
         text = edit(text, "Hash(&total, sizeof(total))", "TextureHash(&total, sizeof(total), 1469598103934665603ull)")
         text = edit(text, "Hash(&total, sizeof(total), 0x5A3D)", "TextureHash(&total, sizeof(total), 0x5A3D)")
         text = texture06.common(text, edit)
+        text = uv20.common(text, edit)
     if path.name == "ui.cpp":
         text = text.split("    io.BackendFlags |=")[0] + "}\n}  // namespace ui\n"
     if path.name == "deko.cpp":
