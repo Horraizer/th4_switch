@@ -5,12 +5,16 @@ import os, subprocess, sys, tempfile
 os.chdir(Path(__file__).resolve().parents[1])
 sys.path.insert(0,"tools")
 import queue13 as patch
+import slots22
 
 def part(src,a,b):
     i=src.index(a)
     return src[i:src.index(b,i)]
 
-q=Path("work/runtime/gpu/render_thread.cpp").read_text("ascii")
+cur=Path("work/runtime/gpu/render_thread.cpp").read_text("ascii")
+assert cur.count(slots22.NEXT)==1
+q=cur.replace(slots22.NEXT,slots22.PRIOR)
+assert slots22.runtime("gpu/render_thread.cpp",q,str.replace)==cur
 assert q.count(patch.NEW)==1
 old=q.replace(patch.NEW,patch.OLD)
 assert patch.runtime("gpu/render_thread.cpp",old,str.replace)==q
@@ -87,7 +91,7 @@ void W32(uint32_t a,uint32_t v){memcpy(HostPtr(a),&v,4);}
 }
 """ + part(q,"constexpr uint32_t kHeaderBytes","// the recording's own timing")+"""
 #define __SWITCH__
-""" + probe("Before",old)+probe("After",q)+r"""
+""" + probe("Before",old)+probe("After",q)+probe("Current",cur)+r"""
 #undef __SWITCH__
 using kernel::W32;
 void reset(){
@@ -133,6 +137,44 @@ void check(bool ring){
     }
     if(ring) assert(a.ring_pos_>kHeaderRing);
 }
+void slots(bool ring){
+    reset(); After a; Current b;
+    a.init(ring); b.init(ring);
+    auto step=[&](Op op,int expect=-1){
+        a.send(op); b.send(op);
+        a.apply(0); b.apply(1); // compare both consumers against current guest bytes
+        assert(a.g_vsc_generation==b.g_vsc_generation);
+        assert(a.b.cmds.size()==b.b.cmds.size());
+        auto& x=a.b.bytes; auto& y=b.b.bytes;
+        if(!ring || g_track_state || op==Op::Copy || op==Op::Flush ||
+           !(b.sends_%kGroupRefresh)) assert(x==y);
+        if(expect>=0) assert(x.size()==y.size()+size_t(ring?expect:0));
+    };
+    s.textures={64,96,128,160}; step(Op::Flush,0);
+    s.textures[0]=192; step(Op::Draw,96);
+    s.textures[1]=0; step(Op::Draw,108);
+    s.textures[1]=96; step(Op::Clear,96);
+    W32(196,0xabcd); s.textures[2]=160; step(Op::Lists,64);
+    step(Op::Draw,0);
+    s.textures[2]=0x080000a0; step(Op::Draw,96);
+    for(unsigned n=0;n<128;n++) for(unsigned m=0;m<256;m++){
+        unsigned t=256*n+m;
+        g_track_state=t%97==3;
+        for(unsigned k=0;k<4;k++){
+            unsigned h=64+32*((n+k)%100);
+            s.textures[k]=(m&(16<<k)) ? h : 0;
+        }
+        step(Op::Draw);
+        for(unsigned k=0;k<4;k++)
+            s.textures[k]=(m&(1<<k)) ? 64+32*((n+k)%100) : 0;
+        W32(68+32*((n+t%4)%100),t);
+        if(t%131==0 && ring){
+            a.ring_pos_+=kHeaderRing; b.ring_pos_+=kHeaderRing;
+            step(Op::Copy);
+        }else step(t%79 ? Op::Draw : Op::Flush);
+    }
+    if(ring) assert(b.ring_pos_>kHeaderRing);
+}
 template<class T> double bench(unsigned mode,size_t& total){
     reset(); T p; p.init(true);
     p.b.cmds.reserve(3); p.b.bytes.reserve(4096);
@@ -152,13 +194,17 @@ template<class T> double bench(unsigned mode,size_t& total){
 }
 int main(){
     check(false);check(true);
+    slots(false);slots(true);
+    puts("PASS 22 all texture masks, pointer reuse, null revival, ring wrap and barriers");
     puts("PASS full replay, generations, alias, mutation, null, rebind, refresh, wrap and no ring");
     for(unsigned m=0;m<4;m++) for(int k=0;k<6;k++){
         double a,b; size_t x,y;
         if(k&1){b=bench<After>(m,y);a=bench<Before>(m,x);}
         else {a=bench<Before>(m,x);b=bench<After>(m,y);}
         assert(m?x>y:x==y);
-        printf("%u %.1f %.1f ns/send %zu -> %zu bytes\n",m,a,b,x,y);
+        size_t z; double c=bench<Current>(m,z);
+        assert(m<2?z==y:z<y);
+        printf("%u %.1f %.1f %.1f ns/send %zu -> %zu -> %zu bytes\n",m,a,b,c,x,y,z);
     }
 }
 """

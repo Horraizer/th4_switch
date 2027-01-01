@@ -1,5 +1,7 @@
 """Exact byte checks for reused geometry only, after the queue14 fill overlay."""
 
+import capture22
+
 OLD = "    void Reset() {"
 TEST = "!SnapshotEqual(store_->bytes + slot->at, src, size)"
 FAST = TEST.replace("SnapshotEqual", "GeometryEqual20")
@@ -45,7 +47,11 @@ HELPER = """    // Only Capture calls this, after validating 6 <= n <= 65536.
 """
 
 
+HELPER = capture22.bulk(HELPER)
+
+
 def overlay(text, edit):
+    text = capture22.lookup(text, edit)
     original = text.replace(HELPER + OLD, OLD).replace(FAST, TEST)
     guard = "size < (indices ? 6u : 128u) || size > 65536"
     if (original.count(guard) != 1 or original.count(OLD) != 1 or

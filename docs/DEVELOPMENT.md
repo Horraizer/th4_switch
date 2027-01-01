@@ -340,6 +340,35 @@ tables. The GPU and queue tests compare state changes, delta packets and
 cache invalidation. Benchmark timings printed by these host checks only
 describe the local compiler and machine.
 
+### Checking the 0.22 graphics handoff
+
+Run after preparing the host tests and building the Switch target.
+
+```powershell
+py -3.12 -B tests/shader22.py
+py -3.12 -B tests/use22.py
+py -3.12 -B tests/queue13.py
+py -3.12 -B tests/texmap22.py
+py -3.12 -B tests/texture05.py
+py -3.12 -B tests/bind22.py
+py -3.12 -B tests/capture22.py
+py -3.12 -B tests/run.py handoff22 --revert-tour --verify-state --verify-quads --verify-shadows
+py -3.12 -B tests/run.py parks22 --sweep --verify-state --verify-quads --verify-shadows
+```
+
+The first test compares both shader bind routines to the translation,
+including callbacks that change the guest stack. The resource test
+checks last-use fences across collisions and 64-bit batch numbers.
+The queue test replays every pair of four-stage binding masks, including
+removal and revival of the same texture. Verify-state compares the
+resolved bytes against the guest for every live header on both routes.
+
+The deko tests exercise cache retirement, descriptor changes and sampler
+selection on the host. The geometry test compares full snapshots after
+edits. A Switch run at stock clocks is still needed to measure CPU time.
+Use the same park and camera path, include stance changes, and keep the
+shader cache, filtering and display mode identical between builds.
+
 ### Checking the 0.21 guest code
 
 Run these checks after building the Switch target. Put devkitA64's
