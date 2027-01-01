@@ -49,7 +49,7 @@ struct Probe {
             return;
         }
         const bool read_streams = true;
-""" + part("        if (read_streams) {", "        if (read_targets) {") + r"""
+""" + part("        if (read_streams) {", "        if (read_targets && reuse && ring_ && SameTargets24(s)) {") + r"""
     }
     void apply(const State& s) {
         uint8_t* a = reinterpret_cast<uint8_t*>(&actual);
