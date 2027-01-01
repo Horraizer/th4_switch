@@ -32,8 +32,14 @@ def function(head):
 
 bind = function("HLE_STDCALL(D3DDevice_SetStreamSource,")
 draw = function("HLE_STDCALL(D3DDevice_DrawIndexedVertices,")
-fused = patch.FUSED.replace("@bind@", patch.body(src, "SetStreamSource", patch.BIND))
-fused = fused.replace("@draw@", patch.body(src, "DrawIndexedVertices", patch.DRAW))
+# pair17 hashes the pre-lock19 bodies. Undo only the guard spelling
+# for those hashes, then compile the actual deduced guard below.
+guard = "std::lock_guard lock(g_lock);"
+legacy = "std::lock_guard<std::recursive_mutex> lock(g_lock);"
+assert bind.count(guard) == draw.count(guard) == 1
+fused = patch.FUSED.replace(legacy, guard)
+fused = fused.replace("@bind@", patch.body(bind.replace(guard, legacy), "SetStreamSource", patch.BIND))
+fused = fused.replace("@draw@", patch.body(draw.replace(guard, legacy), "DrawIndexedVertices", patch.DRAW))
 up = function("void DrawUp(")
 call = function("HLE_STDCALL(D3DDevice_DrawVerticesUP,")
 host = Path("work/test/d3d8.cpp").read_text("ascii")
@@ -41,7 +47,7 @@ for piece in (bind, draw, fused, up, call):
     assert src.count(piece) == host.count(piece) == 1
 for name, pin, piece in (("SetStreamSource", patch.BIND, bind), ("DrawIndexedVertices", patch.DRAW, draw)):
     try:
-        patch.body(piece.replace("return 0;", "return 1;"), name, pin)
+        patch.body(piece.replace(guard, legacy).replace("return 0;", "return 1;"), name, pin)
     except ValueError:
         pass
     else:

@@ -340,6 +340,26 @@ tables. The GPU and queue tests compare state changes, delta packets and
 cache invalidation. Benchmark timings printed by these host checks only
 describe the local compiler and machine.
 
+### Checking the 0.19 CPU changes
+
+See [CPU diagnostics](CPU.md) and [optional PGO](PGO.md). Run these after
+the normal Switch build. The sampler test checks synthetic samples against
+the actual NRO and ELF. The queue tests check delayed replay, changed
+headers, independent ownership of strip vertices and contention.
+
+```powershell
+py -3.12 -B tests/lock19.py
+py -3.12 -B tests/state19.py
+py -3.12 -B tests/hybrid19.py
+py -3.12 -B tests/compare19.py
+py -3.12 -B tests/profiler19.py
+py -3.12 -B tests/pgo19.py
+```
+
+Keep `draw_copy` on. The new path copies input into batch storage before
+returning. Guest callers can reuse that memory immediately. The static
+geometry cache retains its full byte comparison.
+
 ### Checking the 0.18 movie fit
 
 After preparation, run the first check below. The second also needs

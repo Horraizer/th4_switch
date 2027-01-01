@@ -1,7 +1,7 @@
 # ![Tony Hawk's Pro Skater 4 for Nintendo Switch](art/switch.svg)
 
 <p align="center">
-  <a href="https://github.com/Horraizer/th4_switch/releases/tag/v0.18"><strong>Release 0.18</strong></a> &middot;
+  <a href="https://github.com/Horraizer/th4_switch/releases/tag/v0.19"><strong>Release 0.19</strong></a> &middot;
   <a href="docs/BUILD.md"><strong>Build guide</strong></a> &middot;
   <a href="#controls"><strong>Controls</strong></a> &middot;
   <a href="docs/DEVELOPMENT.md"><strong>Tests</strong></a>
@@ -28,13 +28,12 @@ Choose `16:9` (default) or `4:3` in [settings](thps4-settings.toml).
 
 For an existing SD install, use the [small update](docs/BUILD.md#updating).
 The renderer reuses unchanged draw state and geometry and keeps the
-original view distance. Version 0.18 centers Xbox Bink movies without
-stretching or cropping. In 16:9, the black bars at the sides disappear
-as soon as the game returns to the full-width scene. The two
-640x448 videos have narrower side bars in 16:9 and small bars above
-and below the picture in 4:3.
+original view distance. Version 0.19 sends eligible strips and fans directly
+into owned queue storage, skips duplicate resource checks on separate
+triangle lists and uses a lighter device lock on Switch. It adds an
+[optional CPU sampler](docs/CPU.md) for the game and render threads.
 
-With 0.17 installed, replace only `THPS4.nro`. Keep your settings and
+With 0.18 installed, replace only `THPS4.nro`. Keep your settings and
 shader cache. Press L3 + R3 twice from startup, releasing both sticks
 between presses, to see the frame graph.
 
@@ -51,7 +50,7 @@ on a PC and what still needs a Switch.
 | Build | Windows builds the Switch program and verifies the SD folder. |
 | College | The PC replay checks input, draw order and projected shadows. |
 | Levels | The PC tour checks all nine Free Skate levels. Full progression still needs playtesting. |
-| Switch | The 0.18 changes need a stock-clock test on hardware. |
+| Switch | The 0.19 changes need a stock-clock test on hardware. |
 | Network | Online play and System Link are outside this release. |
 
 ## Controls

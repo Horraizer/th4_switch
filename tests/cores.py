@@ -21,9 +21,11 @@ constexpr int InfoType_CoreMask = 0;
 #define R_SUCCEEDED(rc) ((rc) == 0)
 #define LOGR(...) std::printf(__VA_ARGS__)
 namespace host { bool enabled = true; bool CoreLayout() {return enabled;} }
+static int offered[2];
+namespace host { void RegisterDrawThread(int r) { assert(r==0||r==1); ++offered[r]; } }
 static u64 allowed = 7, actual;
 static s32 core;
-static int calls;
+static int calls, reads;
 static Result fail = 0, deny = 0;
 Result svcGetInfo(u64* out, int type, int who, u64 id) {
     assert(type == InfoType_CoreMask && who == CUR_PROCESS_HANDLE && !id);
@@ -39,6 +41,7 @@ Result svcSetThreadCoreMask(int who, s32 preferred, u64 mask) {
 }
 Result svcGetThreadCoreMask(s32* id, u64* mask, int who) {
     assert(who == CUR_THREAD_HANDLE);
+    ++reads;
     *id = core; *mask = actual;
     return 0;
 }
@@ -49,12 +52,12 @@ int main() {
     fnr3_place_thread(3);
     host::enabled = false;
     for (int i = 0; i < 3; ++i) fnr3_place_thread(i);
-    assert(!calls);
+    assert(reads==3 && !calls && offered[0]==1 && offered[1]==1);
     host::enabled = true;
     fnr3_place_thread(0);
     assert(actual == 2);
     fnr3_place_thread(1);
-    assert(actual == 4);
+    assert(actual == 4 && offered[0]==2 && offered[1]==2);
     fnr3_place_thread(2);
     assert(actual == 1 && calls == 3);
     allowed = 3;

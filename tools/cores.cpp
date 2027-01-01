@@ -4,11 +4,20 @@
 #include "core/log.h"
 #include "host.h"
 
+namespace host { void RegisterDrawThread(int role); }
 extern "C" void fnr3_place_thread(int role) {
-    if (!host::CoreLayout() || role < 0 || role > 2) return;
+    if (role == 0 || role == 1) host::RegisterDrawThread(role);
+    if (role < 0 || role > 2) return;
     static constexpr struct { s32 core; const char* name; } places[] = {
         {1, "title"}, {2, "render"}, {0, "service"}};
     const auto& place = places[role];
+    if (!host::CoreLayout()) {
+        s32 core = -1;
+        u64 actual = 0;
+        if (R_SUCCEEDED(svcGetThreadCoreMask(&core, &actual, CUR_THREAD_HANDLE)))
+            LOGR("threads: %s inherited core %d mask %X", place.name, int(core), unsigned(actual));
+        return;
+    }
     u64 available = 0;
     if (R_FAILED(svcGetInfo(&available, InfoType_CoreMask, CUR_PROCESS_HANDLE, 0)) ||
         (available & 7) != 7) {

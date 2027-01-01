@@ -67,7 +67,7 @@ def main():
     run("cmake", "--build", "build/host", "-j", str(args.jobs))
     script("tools/prepare.py", *(["--recompile"] if args.recompile else []))
     msys("cmake -S . -B build/nx -G Ninja -DCMAKE_TOOLCHAIN_FILE=$DEVKITPRO/cmake/Switch.cmake "
-         "-DCMAKE_BUILD_TYPE=Release && ninja -C build/nx -j" + str(args.jobs) + " thps4_nro thps4_forwarder_nro && "
+         "-DCMAKE_BUILD_TYPE=Release -DTHPS_PGO=off && ninja -C build/nx -j" + str(args.jobs) + " thps4_nro thps4_forwarder_nro && "
          "aarch64-none-elf-nm -C --defined-only build/nx/thps4.elf > logs/nm.txt")
     if args.test_build:
         script("tests/aliases.py")

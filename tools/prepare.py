@@ -58,6 +58,9 @@ import idle15
 import revert16
 import pair17
 import movie18
+import lock19
+import state19
+import hybrid19
 import queue17
 import gpu17
 import gpu15
@@ -220,7 +223,12 @@ for path in runtime.glob("*/*"):
     text = pair17.runtime(sub, text, edit)
     text = movie18.runtime(sub, text, edit)
     text = queue17.runtime(sub, text, edit)
+    text = lock19.runtime(sub, text, edit)
+    text = state19.runtime(sub, text, edit)
+    text = hybrid19.runtime(sub, text, edit)
     put("runtime/" + sub, compact15.runtime(sub, text, edit))
+
+put("runtime/xdk/lock19.h", read(Path("tools/lock19.h")))
 
 put("runtime/gpu/equal13.h", read(Path("tools/equal13.h")))
 put("runtime/gpu/geometry08.h", queue14.overlay(read(Path("tools/geometry08.h")), edit))
@@ -306,6 +314,9 @@ text = part(host / "input.cpp", (7, 16), (18, 18), (21, 115), (167, 183), (186, 
 # Poll can run several times per frame. Filter under g_lock, before disconnect grace.
 text = edit(text, "        Read(g_pads[port], p, port);",
             "        Read(g_pads[port], p, port);\n        thps::fps_toggle.Filter(port, p);")
+text = "namespace host { void ProfileRT(bool down); }\n" + text
+text = edit(text, "        thps::fps_toggle.Filter(port, p);",
+            "        thps::fps_toggle.Filter(port, p);\n        if (!port) host::ProfileRT(p.analog[7] != 0);")
 put("switch/input.cpp", '#include "fps_toggle.h"\n' + text.replace("menu::Port()", "0"))
 text = '// Accept only the supported Xbox image from sdmc:/switch/thps4-nx/game.\n' + part(host / "game_files.cpp", (4, 150)).replace("45410086", "41560017")
 text = edit(text, "title == kTitleId;", 'title == kTitleId && xbe.size() == 1904640 && sha == "329011af5d066f99cf60bbbd6d22bcf8d034918d";')
@@ -336,7 +347,7 @@ text = texture06.settings(text, edit)
 text = geometry08.settings(text, edit)
 text = edit(text, '{"state_tracking", gpu::g_track_state}', '{"register_banks", true}')
 text = edit(text, "g_texture_check_frames = 8", "g_texture_check_frames = 1")
-text = edit(text, 'FNR3_NX_BUILD, FNR3_NX_STAMP', '"THPS4 NX 0.18", "Xbox 4928"')
+text = edit(text, 'FNR3_NX_BUILD, FNR3_NX_STAMP', '"THPS4 NX 0.19", "Xbox 4928"')
 text = edit(text, part(main, (164, 164)), '    gpu::g_track_state = false;  // The 4928 HLE writes state directly.\n')
 text = edit(text, 't["fps_cap"].value_or(s.fps_cap)', 'std::clamp<uint32_t>(t["fps_cap"].value_or(s.fps_cap), 1, 60)')
 text = edit(text, 't["render_percent"].value_or(s.render_percent)', 'std::clamp<uint32_t>(t["render_percent"].value_or(s.render_percent), 25, 100)')
@@ -400,6 +411,26 @@ void FpsUi(double fps) {
 }
 }
 """
+put("switch/profiler19.cpp", read(Path("tools/profiler19.cpp")))
+text = edit(text, "bool g_core_layout = true;", "bool g_profile = false;\nbool g_core_layout = true;")
+text = edit(text, '{"core_layout", g_core_layout},',
+            '{"core_layout", g_core_layout},\n                  {"profile", g_profile},')
+text = edit(text, '    g_core_layout = t[', '    g_profile = t["profile"].value_or(false);\n    g_core_layout = t[')
+text = edit(text, "    app::LogSystem();", """    app::LogSystem();
+#ifdef THPS_PGO_GENERATE
+    g_profile = false;
+    LOGR("cpu19: PGO training build");
+#endif
+    const auto* nroId = reinterpret_cast<const uint8_t*>(&_start) + 0x40;
+    char buildId[41];
+    for (int i = 0; i < 20; ++i) std::snprintf(buildId + i*2, 3, "%02x", unsigned(nroId[i]));
+    LOGR("cpu19: build %s", buildId);
+    LOGR("cpu19: core_layout=%d profile=%d", int(g_core_layout), int(g_profile));""")
+text = edit(text, "    auto alive =", """    if (g_profile) host::StartProfiler();
+    auto alive =""")
+text = edit(text, "    logx::Flush();\n    kernel::Shutdown(0);",
+            "    host::StopProfiler();\n    logx::Flush();\n    kernel::Shutdown(0);")
+text = "extern \"C\" void _start(void);\nnamespace host { void StopProfiler(); }\n" + text
 put("switch/main.cpp", '#include "fps_toggle.h"\n' + text)
 
 game = android / "src/game"
