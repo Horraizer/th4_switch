@@ -17,6 +17,12 @@ for a,b in ((patch.NEW_TAIL,patch.OLD_TAIL),(patch.NEW_STORE,patch.OLD_STORE),(p
     assert old.count(a)==1
     old = old.replace(a,b)
 assert patch.runtime("gpu/render_thread.cpp",old,str.replace)==q
+# The 0.22 removal path also calls StoreDelta. The pre-0.12 reference
+# has only Delta, and the guard above this write proved a nonzero -> zero
+# transition. Route it through that original serializer on the old side.
+remove = "StoreDelta(&dst[i], &src[i], sizeof(src[i]));"
+assert old.count(remove) == old.count("StoreDelta(") == 1
+old = old.replace(remove, remove.replace("StoreDelta(", "Delta("))
 
 def probe(tag, src):
     return "struct "+tag+r""" {
