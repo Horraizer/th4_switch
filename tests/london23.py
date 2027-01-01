@@ -36,6 +36,24 @@ def run(tag):
                        cwd=d,env=env,stdout=f,stderr=subprocess.STDOUT,timeout=240,check=True)
     text=(d/"console.txt").read_text("utf-8","replace")
     check(text)
+    # Keep every draw count and read intact, delay only the last archive.
+    marker = text.index("renderer: frame 2160,")
+    tail = text[text.index("renderer: frame 3000,"):]
+    for suffix in ("scn","","ped","col"):
+        name = "lon"+suffix+".prx"
+        pattern = r"(?im)^.*read d:\\data\\pre\\"+re.escape(name)+r" at .*$"
+        reads = re.findall(pattern,text[:marker])
+        if not reads:
+            raise AssertionError("No reads to delay for "+name)
+        late = re.sub(pattern,"",text[:marker])+text[marker:-len(tail)]
+        try:
+            check(late+"\n".join(reads)+"\n"+tail)
+        except ValueError as error:
+            if str(error)!="Missing London frames":
+                raise
+        else:
+            raise AssertionError("Accepted late load of "+name)
+    print("PASS all four delayed London archive controls")
 
 
 def check(text):
@@ -45,11 +63,15 @@ def check(text):
     scenes = re.findall(r"open d:\\data\\pre\\(\w+)scn\.prx", text.lower())
     if scenes != ["skateshop","lon"]:
         raise ValueError("Wrong scene")
+    last = 0
     for suffix in ("scn","","ped","col"):
         filename = "lon"+suffix+".prx"
         size = (Path("work/input/Tony Hawk's Pro Skater 4/data/pre")/filename).stat().st_size
         total = 0
-        for pos, n in re.findall(r"read d:\\data\\pre\\"+re.escape(filename)+r" at ([0-9a-f]+): (\d+) of",text.lower()):
+        pattern = r"read d:\\data\\pre\\"+re.escape(filename)+r" at ([0-9a-f]+): (\d+) of"
+        for match in re.finditer(pattern,text,re.I):
+            last = max(last,match.end())
+            pos, n = match.groups()
             if int(pos,16)!=total or int(n)==0:
                 raise ValueError("Non-contiguous input "+filename)
             total += int(n)
@@ -58,7 +80,7 @@ def check(text):
     if "kernel imports resolved, 0 missing" not in text or "threaded shadow pair map=256x256" not in text:
         raise ValueError("Missing runtime checks")
     rows = [(int(a),int(b),int(c)) for a,b,c in re.findall(
-        r"renderer: frame (\d+), (\d+) draws, (\d+) empty frames",text) if 2160<=int(a)<=4800]
+        r"renderer: frame (\d+), (\d+) draws, (\d+) empty frames",text[last:]) if 2160<=int(a)<=4800]
     if [r[0] for r in rows]!=list(range(2160,4801,60)) or any(r[2] for r in rows):
         raise ValueError("Missing London frames")
     spans = [b[1]-a[1] for a,b in zip(rows,rows[1:])]
@@ -72,8 +94,8 @@ def check(text):
             raise ValueError("Incomplete replay coverage")
     if not re.search(r"static vertices [1-9]\d* KiB reused, indices [1-9]\d* KiB reused",text):
         raise ValueError("Missing geometry reuse")
-    print("PASS London, 2640 moving frames, min/max draws per 60",min(spans),max(spans))
-    print("PASS replay and shadow checks,",result[0],"mixer underrun reports",text.count("ran dry"))
+    print("PASS London, 2640 scripted frames after loading, min/max draws per 60",min(spans),max(spans))
+    print("PASS replay and route-wide shadow setup,",result[0],"mixer underrun reports",text.count("ran dry"))
 
 
 if __name__ == "__main__":
