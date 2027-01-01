@@ -57,6 +57,7 @@ import emit15
 import idle15
 import revert16
 import pair17
+import movie18
 import queue17
 import gpu17
 import gpu15
@@ -217,6 +218,7 @@ for path in runtime.glob("*/*"):
     text = idle15.runtime(sub, text, edit)
     text = revert16.runtime(sub, text, edit)
     text = pair17.runtime(sub, text, edit)
+    text = movie18.runtime(sub, text, edit)
     text = queue17.runtime(sub, text, edit)
     put("runtime/" + sub, compact15.runtime(sub, text, edit))
 
@@ -226,6 +228,7 @@ put("runtime/gpu/geometry08.h", queue14.overlay(read(Path("tools/geometry08.h"))
 put("runtime/gpu/cpu06.h", read(Path("tools/cpu06.h")))
 
 put("runtime/gpu/hud.h", read(Path("tools/hud.h")))
+put("runtime/gpu/movie18.h", read(Path("tools/movie18.h")))
 put("switch/render_cache.h", read(Path("tools/render_cache.h")))
 put("switch/fps_toggle.h", read(Path("tools/fps_toggle.h")))
 put("runtime/gpu/depth_bias.h", read(Path("tools/depth_bias.h")))
@@ -333,7 +336,7 @@ text = texture06.settings(text, edit)
 text = geometry08.settings(text, edit)
 text = edit(text, '{"state_tracking", gpu::g_track_state}', '{"register_banks", true}')
 text = edit(text, "g_texture_check_frames = 8", "g_texture_check_frames = 1")
-text = edit(text, 'FNR3_NX_BUILD, FNR3_NX_STAMP', '"THPS4 NX 0.17", "Xbox 4928"')
+text = edit(text, 'FNR3_NX_BUILD, FNR3_NX_STAMP', '"THPS4 NX 0.18", "Xbox 4928"')
 text = edit(text, part(main, (164, 164)), '    gpu::g_track_state = false;  // The 4928 HLE writes state directly.\n')
 text = edit(text, 't["fps_cap"].value_or(s.fps_cap)', 'std::clamp<uint32_t>(t["fps_cap"].value_or(s.fps_cap), 1, 60)')
 text = edit(text, 't["render_percent"].value_or(s.render_percent)', 'std::clamp<uint32_t>(t["render_percent"].value_or(s.render_percent), 25, 100)')

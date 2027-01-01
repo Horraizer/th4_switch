@@ -340,6 +340,29 @@ tables. The GPU and queue tests compare state changes, delta packets and
 cache invalidation. Benchmark timings printed by these host checks only
 describe the local compiler and machine.
 
+### Checking the 0.18 movie fit
+
+After preparation, run the first check below. The second also needs
+the PC smoke build, game files and a fresh log directory name.
+
+```powershell
+py -3.12 -B tests/movie18.py
+py -3.12 -B tests/movie_boot18.py movies
+```
+
+The first check exercises the actual draw hook, both video sizes and
+unrelated draws. The second plays the boot sequence with silent output
+in both aspect modes. It checks the logo pixels in reference captures,
+the movie vertices and the return to a full-width scene.
+
+The XDK 4928 movie player clears the target to black and submits a
+640x480 strip even for 448-line video. The port treats encoded pixels
+as square. It changes only that strip's positions in a temporary copy.
+The half-texel coordinates, decoder, audio and 3D camera stay intact.
+On Switch, check the logos, full movie playback with sound, skip and
+the return to the menu. The PC renderer cannot verify display timing
+or audio synchronization on hardware.
+
 ### Checking the 0.17 draw path
 
 Run these in the prepared tree after building the host tests.

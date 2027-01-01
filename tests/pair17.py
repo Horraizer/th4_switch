@@ -50,6 +50,8 @@ for name, pin, piece in (("SetStreamSource", patch.BIND, bind), ("DrawIndexedVer
 cpp = r"""
 #include "xdk/hle.h"
 #include "stack10.h"
+#include "gpu/movie18.h"
+namespace app { bool Widescreen() {return true;} }
 #include <algorithm>
 #include <cassert>
 #include <chrono>
