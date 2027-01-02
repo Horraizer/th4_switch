@@ -5,11 +5,25 @@ import os, subprocess, sys, tempfile
 os.chdir(Path(__file__).resolve().parents[1])
 sys.path.insert(0, "tools")
 import lock19
+import bind26
 
 base = Path("work/runtime")
 assert (base / "xdk/lock19.h").read_bytes() == Path("tools/lock19.h").read_bytes()
 for path, changes in lock19.FILES.items():
     s = (base / path).read_text("ascii")
+    if path == bind26.PATH:
+        # Both alternatives take the original guard at the stream bind.
+        # Check each compiled selection before testing the pre-bind overlay.
+        assert s.count(bind26.OPEN) == s.count(bind26.END) == 1
+        left, rest = s.split(bind26.OPEN)
+        branches, right = rest.split(bind26.END)
+        first, second = branches.split("#else\n")
+        for branch in (first, second):
+            assert branch.count("std::lock_guard lock(g_lock);") == 1
+            selected = left + branch + right
+            assert lock19.runtime(path, selected, str.replace) == selected
+        s = bind26.runtime(path, s, str.replace, reverse=True)
+        assert s == left + first + right
     raw = s
     for old, new, count in changes:
         assert raw.count(new) == count

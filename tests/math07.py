@@ -42,7 +42,34 @@ for unit, address, name, counter, anchor in [
     new = body.replace("__imp__sub_" + address, name + "_new")
     if "--bench" not in sys.argv:
         new = new.replace(include, inc.replace(anchor, "++" + counter + ";\n" + anchor))
-    source += old + new
+    if name == "matrix":
+        # With two NaN inputs x86 GCC can swap operand order when it
+        # emits two copies of the same scalar fallback. With table address
+        # translation, use one fallback body for both calls and toggle
+        # just the hook at runtime. Still check every bit of all results.
+        # Also rerun the original two-body test with the pre-table mapper.
+        shared = body.replace("__imp__sub_" + address, "matrix_both")
+        shared = shared.replace("X86_FUNC(matrix_both)",
+                                'extern "C" [[gnu::noinline]] void matrix_both(X86Context& __restrict ctx, uint8_t* base)')
+        assert "void matrix_both(" in shared
+        hook = inc if "--bench" in sys.argv else inc.replace(anchor, "++matrices;\n" + anchor)
+        shared = shared.replace(include, "if (enable_hook26) {\n" + hook + "\n}")
+        source += "#ifdef THPS_REFERENCE_ADDRESS26\n" + old + new
+        source += "#else\nstatic volatile bool enable_hook26;\n" + shared + r"""
+X86_FUNC(matrix_old) {
+    enable_hook26 = false;
+    const unsigned before = matrices;
+    matrix_both(ctx, base);
+    assert(matrices == before);
+}
+X86_FUNC(matrix_new) {
+    enable_hook26 = true;
+    matrix_both(ctx, base);
+}
+#endif
+"""
+    else:
+        source += old + new
 source += r"""
 static uint32_t seed = 71;
 static uint32_t bits() {
@@ -156,8 +183,11 @@ int main() {
 """
 with tempfile.TemporaryDirectory(prefix="th4-math07-") as tmp:
     exe = Path(tmp) / "math.exe"
-    for level in ["-O1", "-O2"]:
+    for level, reference in [(o, r) for o in ("-O1", "-O2") for r in (False, True)]:
+        print(level, "reference mapping" if reference else "table mapping", flush=True)
         flags = ["-DBENCH"] if "--bench" in sys.argv else []
+        if reference:
+            flags.append("-DTHPS_REFERENCE_ADDRESS26")
         subprocess.run(["g++", "-std=c++20", level, "-ffp-contract=off", "-fno-strict-aliasing",
                         "-Iwork/runtime", "-Iwork/generated", *flags, "-x", "c++", "-", "-o", exe],
                        input=source.encode("ascii"), check=True)

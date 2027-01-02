@@ -60,7 +60,7 @@ preamble = r"""
 using namespace gpu;
 State s;
 namespace d3d { gpu::State& State(){return s;} }
-""" + part("static inline constexpr uint32_t thps_va(", "#define X86_MEM8",
+""" + part("struct alignas(64) ThpsBankDelta26 {", "#define X86_MEM8",
            read(Path("work/runtime/cpu/x86_ops.h"))) + """
 namespace kernel {
     uint8_t* ram;

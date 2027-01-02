@@ -340,6 +340,33 @@ tables. The GPU and queue tests compare state changes, delta packets and
 cache invalidation. Benchmark timings printed by these host checks only
 describe the local compiler and machine.
 
+### Check CPU work in 0.26
+
+Run these checks after source preparation.
+
+```powershell
+py -3.12 -B tests/address26.py
+py -3.12 -B tests/bind26.py
+py -3.12 -B tests/state26.py
+py -3.12 -B tests/deko26.py
+```
+
+The address test compares the complete 32-bit address space against
+the original mirror rules. Each byte of the lookup table adds a bank
+offset in units of 64 MiB. The offsets only affect host memory accesses.
+Pointers held by guest code stay unchanged. Define
+`THPS_REFERENCE_ADDRESS26` for a build with the original translation.
+Compare warm runs on the same camera route and clocks. A table lookup
+trades arithmetic for a data load, so an instruction count alone cannot
+predict the change in frame time.
+
+The stream test covers overlapping resource headers, the guest stack
+and the last release of a buffer. The state test compares packet bytes
+for every dirty mask of the pixel constants. The deko probe checks
+depth-target collisions and compares the complete constant block after
+changes to live texture headers. On Switch, watch for missing textures
+and shadows during stance changes, level changes and replays.
+
 ### Check CPU work in 0.25
 
 After preparing the source, run the following probes from the project root.

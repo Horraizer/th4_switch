@@ -78,7 +78,7 @@ using namespace gpu;
 State s;
 namespace d3d {gpu::State& State(){return s;}}
 """ + part(Path("work/runtime/cpu/x86_ops.h").read_text("ascii"),
-    "static inline constexpr uint32_t thps_va(", "#define X86_MEM8")+r"""
+    "struct alignas(64) ThpsBankDelta26 {", "#define X86_MEM8")+r"""
 namespace kernel {
 unsigned bank=0;
 uint8_t guest[1<<20],ring[2][1<<20];

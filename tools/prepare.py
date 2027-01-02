@@ -78,6 +78,9 @@ import span24
 import mesh25
 import queue25
 import deko25
+import bind26
+import state26
+import deko26
 import state23
 import visibility23
 import texmap22
@@ -150,10 +153,30 @@ if "--source-only" not in sys.argv and not (work / "generated/x86_recomp.127.cpp
 # Switch does not directly map the two additional alias windows. Normalize
 # only at memory accesses. Never change a pointer value the guest sees.
 alias = """
+// One 64-byte cache line for all 64 guest banks. Only offsets in the two
+// alias windows change. Unsigned addition preserves all 26 low bits and
+// wraps the F0 bank onto the same physical memory as the 08 bank.
+struct alignas(64) ThpsBankDelta26 {
+    uint8_t bytes[64]{};
+    constexpr ThpsBankDelta26() {
+        bytes[2] = 32 - 2;
+        bytes[60] = 64 + 32 - 60;
+    }
+};
+static_assert(sizeof(ThpsBankDelta26) == 64);
+#ifdef __ELF__
+__attribute__((visibility("hidden")))
+#endif
+inline constexpr ThpsBankDelta26 thps_bank_delta26{};
+
 static inline constexpr uint32_t thps_va(uint32_t a) noexcept {
     const uint32_t bank = a >> 26;
+#if defined(THPS_REFERENCE_ADDRESS26)
     if (bank == 2 || bank == 60) return 0x80000000u | (a & 0x03ffffffu);
     return a;
+#else
+    return a + (uint32_t(thps_bank_delta26.bytes[bank]) << 26);
+#endif
 }
 
 """
@@ -260,6 +283,8 @@ for path in runtime.glob("*/*"):
     text = span24.runtime(sub, text, edit)
     text = mesh25.runtime(sub, text, edit)
     text = queue25.runtime(sub, text, edit)
+    text = bind26.runtime(sub, text, edit)
+    text = state26.runtime(sub, text, edit)
     put("runtime/" + sub, compact15.runtime(sub, text, edit))
 
 put("runtime/xdk/lock19.h", read(Path("tools/lock19.h")))
@@ -344,6 +369,7 @@ for path in [host / name for name in switch_files.split()] + list((host / "compa
         text = texmap22.deko(text, edit)
         text = blend24.deko(text, edit)
         text = deko25.deko(text, edit)
+        text = deko26.deko(text, edit)
         text = '#include "fps_toggle.h"\n' + text
         text = edit(text, "        uint64_t gap = now_ns - last_present_ns_;",
                     "        uint64_t gap = now_ns - last_present_ns_;\n        thps::frame_history.Push(gap);")
@@ -387,7 +413,7 @@ text = texture06.settings(text, edit)
 text = geometry08.settings(text, edit)
 text = edit(text, '{"state_tracking", gpu::g_track_state}', '{"register_banks", true}')
 text = edit(text, "g_texture_check_frames = 8", "g_texture_check_frames = 1")
-text = edit(text, 'FNR3_NX_BUILD, FNR3_NX_STAMP', '"THPS4 NX 0.25", "Xbox 4928"')
+text = edit(text, 'FNR3_NX_BUILD, FNR3_NX_STAMP', '"THPS4 NX 0.26", "Xbox 4928"')
 text = edit(text, part(main, (164, 164)), '    gpu::g_track_state = false;  // The 4928 HLE writes state directly.\n')
 text = edit(text, 't["fps_cap"].value_or(s.fps_cap)', 'std::clamp<uint32_t>(t["fps_cap"].value_or(s.fps_cap), 1, 60)')
 text = edit(text, 't["render_percent"].value_or(s.render_percent)', 'std::clamp<uint32_t>(t["render_percent"].value_or(s.render_percent), 25, 100)')
